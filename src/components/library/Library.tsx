@@ -27,6 +27,7 @@ import {
   folderPath,
   homeworkStatusForLearner,
   lessonStatusForLearner,
+  lessonProgressForLearner,
   libraryAuthors,
   libraryLocation,
   searchMaterials,
@@ -242,6 +243,7 @@ export function Library({ learner, folderId }: LibraryProps) {
             <LessonStatusIcons
               lesson={lessonStatusForLearner(data, learnerId, item.id)}
               homework={homeworkStatusForLearner(data, learnerId, item.id)}
+              progress={lessonProgressForLearner(data, learnerId, item.id)}
             />
           )
         }

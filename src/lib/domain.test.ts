@@ -163,6 +163,31 @@ describe("a student's history with group lessons", () => {
   });
 });
 
+describe("lesson progress", () => {
+  it("an unfinished lesson shows blocks reached out of the learner's copy", () => {
+    const data = createDemoData();
+    const total = data.learnerLessons.find((ll) => ll.id === "ll_anna_ps")!.content.blocks.length;
+    expect(d.lessonProgressForLearner(data, "anna", PS)).toEqual({ reached: 2, total });
+    expect(d.getLessonHistory(data, "anna").find((h) => h.lesson.id === PS)?.progress).toEqual({ reached: 2, total });
+  });
+
+  it("a finished lesson or one never taught has none", () => {
+    const data = createDemoData();
+    expect(d.lessonProgressForLearner(data, "anna", "les_introductions")).toBeNull();
+    expect(d.lessonProgressForLearner(data, "maxim", PS)).toBeNull();
+  });
+
+  it("a new lesson starts at 0 and never goes past the last block", () => {
+    let data = createDemoData();
+    const r = d.startLesson(data, "maxim", PS, T1);
+    data = r.data;
+    const progress = d.lessonProgressForLearner(data, "maxim", PS)!;
+    expect(progress.reached).toBe(0);
+    const session = data.sessions.find((s) => s.id === r.session.id)!;
+    expect(d.lessonProgress(data, { ...session, blocksReached: 99 })?.reached).toBe(progress.total);
+  });
+});
+
 describe("lesson status for a learner", () => {
   it("reflects the latest session, and is null when only browsed or only assigned", () => {
     let data = createDemoData();

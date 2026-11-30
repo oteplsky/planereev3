@@ -238,6 +238,7 @@ export function startLesson(
     startedAt: now,
     completedAt: null,
     lastActivityAt: now,
+    blocksReached: 0,
   };
   next.sessions.push(session);
   return { data: next, session };
@@ -265,6 +266,8 @@ export interface HistoryEntry {
   status: LessonSession["status"] | null;
   /** The homework status that needs attention first, or null when none was assigned. */
   homework: HomeworkStatus | null;
+  /** How far an unfinished lesson got; null once finished or when only used for homework. */
+  progress: LessonProgress | null;
   lastActivityAt: string;
 }
 
@@ -312,6 +315,7 @@ export function getLessonHistory(data: AppData, learnerId: string): HistoryEntry
       textbook: data.textbooks.find((t) => t.id === lesson.textbookId) ?? null,
       status: session?.status ?? null,
       homework: homeworkSummary(homework),
+      progress: session ? lessonProgress(data, session) : null,
       lastActivityAt: activity.sort().at(-1)!,
     });
   }
@@ -389,6 +393,32 @@ export function lessonStatusForLearner(
     .filter((s) => s.learnerLessonId === ll.id)
     .sort(latestFirst)[0];
   return latest?.status ?? null;
+}
+
+/** Blocks reached out of all the blocks in the learner's copy. */
+export interface LessonProgress {
+  reached: number;
+  total: number;
+}
+
+/**
+ * How far an unfinished lesson got, for picking it up again. Only lessons in progress have one:
+ * a finished lesson already says «Завершён».
+ */
+export function lessonProgress(data: AppData, session: LessonSession): LessonProgress | null {
+  if (session.status !== "in_progress") return null;
+  const ll = data.learnerLessons.find((x) => x.id === session.learnerLessonId);
+  const total = ll?.content.blocks.length ?? 0;
+  if (total === 0) return null;
+  return { reached: Math.min(Math.max(session.blocksReached ?? 0, 0), total), total };
+}
+
+/** Progress of the learner's latest session of a lesson, when it is still in progress. */
+export function lessonProgressForLearner(data: AppData, learnerId: string, lessonId: string): LessonProgress | null {
+  const ll = findLearnerLesson(data, learnerId, lessonId);
+  if (!ll) return null;
+  const latest = data.sessions.filter((s) => s.learnerLessonId === ll.id).sort(latestFirst)[0];
+  return latest ? lessonProgress(data, latest) : null;
 }
 
 /** The global lesson (and its textbook) behind a learner's lesson. */

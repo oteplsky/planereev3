@@ -43,6 +43,9 @@ The UI never says "copy" — it says «Общий материал» and «Ве�
 
 In a learner context, textbooks used with the learner come first in the library, most recently used first.
 Their cards and the textbook page show progress: finished lessons out of all (`textbookProgress`).
+An unfinished lesson shows how far it got: blocks reached out of all (`lessonProgress`), recorded by the live
+lesson as the furthest block reached. Cards and lesson rows show it as a filling ring in place of the
+«В процессе» icon; the history, the lesson header and the hint on «Продолжить урок» say «В процессе · 2 из 4».
 There are no learning paths: nothing is suggested as the next lesson. The learner page only leads back
 to a lesson — «Продолжить урок» while one is in progress, otherwise «Последний урок».
 

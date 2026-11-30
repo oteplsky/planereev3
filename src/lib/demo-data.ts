@@ -475,6 +475,7 @@ function session(
   learnerLessonId: string,
   startedAt: string,
   completedAt: string | null,
+  blocksReached?: number,
 ): LessonSession {
   return {
     id,
@@ -484,13 +485,14 @@ function session(
     startedAt,
     completedAt,
     lastActivityAt: completedAt ?? startedAt,
+    ...(blocksReached !== undefined && { blocksReached }),
   };
 }
 
 const sessions: LessonSession[] = [
   session("ses_anna_intro", "anna", "ll_anna_intro", at("2026-10-01", "15:00"), at("2026-10-01", "16:00")),
-  session("ses_anna_ps", "anna", "ll_anna_ps", at("2026-10-07", "15:00"), null),
-  session("ses_anna_character", "anna", "ll_anna_character", at("2026-09-28", "15:00"), null),
+  session("ses_anna_ps", "anna", "ll_anna_ps", at("2026-10-07", "15:00"), null, 2),
+  session("ses_anna_character", "anna", "ll_anna_character", at("2026-09-28", "15:00"), null, 1),
 
   session("ses_max_vocab", "maxim", "ll_max_vocab", at("2026-10-06", "18:00"), at("2026-10-06", "19:00")),
 

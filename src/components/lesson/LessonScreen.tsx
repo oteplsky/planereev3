@@ -5,13 +5,13 @@ import { Fragment, useState } from "react";
 import { ClipboardPlus, FileX, Info, Pencil, Play, Sparkles } from "lucide-react";
 import { ContextBadge } from "@/components/ContextBadge";
 import { HomeworkStatusMenu } from "@/components/learner/LearnerCards";
-import { lessonStatus } from "@/components/ui/Badge";
+import { lessonStatusLabel } from "@/components/ui/Badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/Breadcrumbs";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/Toast";
 import { contextHref, useActiveLearner } from "@/lib/context";
-import { folderPath, markAdapted, resolveLesson } from "@/lib/domain";
+import { folderPath, lessonProgress, markAdapted, resolveLesson } from "@/lib/domain";
 import { forLearner, genitive } from "@/lib/learners";
 import { useStore } from "@/lib/store";
 import type { AppData, Learner, Lesson, LessonBlock, LessonSession } from "@/lib/types";
@@ -60,7 +60,7 @@ export function LessonScreen() {
             {session && (
               <>
                 <span aria-hidden>·</span>
-                {lessonStatus[session.status].label}
+                {lessonStatusLabel(session.status, lessonProgress(data, session))}
               </>
             )}
             {homework.map((hw) => (

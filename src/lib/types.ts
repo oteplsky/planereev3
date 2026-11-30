@@ -136,6 +136,11 @@ export interface LessonSession {
   startedAt: string;
   completedAt: string | null;
   lastActivityAt: string;
+  /**
+   * How many blocks of the lesson the live lesson has reached, the furthest one counted. Recorded by
+   * Живой Урок; unset = none yet.
+   */
+  blocksReached?: number;
 }
 
 export type HomeworkStatus = "assigned" | "completed" | "reviewed";

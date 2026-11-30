@@ -20,6 +20,7 @@ import {
   homeworkStatusForLearner,
   lessonNumbers,
   lessonStatusForLearner,
+  lessonProgressForLearner,
   lessonTitleFor,
   textbookLessons,
   textbookProgress,
@@ -262,6 +263,7 @@ export function TextbookScreen() {
                   <LessonStatusIcons
                     lesson={lessonStatusForLearner(data, learnerId, lesson.id)}
                     homework={homeworkStatusForLearner(data, learnerId, lesson.id)}
+                    progress={lessonProgressForLearner(data, learnerId, lesson.id)}
                   />
                 )
               }

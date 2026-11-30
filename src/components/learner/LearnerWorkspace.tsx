@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { homeworkStatus, LessonStatusText } from "@/components/ui/Badge";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { contextHref } from "@/lib/context";
-import { getCurrentSession, getLessonHistory, getStudentHistory, lessonOfLearnerLesson, type StudentHistoryEntry } from "@/lib/domain";
+import { getCurrentSession, getLessonHistory, getStudentHistory, lessonOfLearnerLesson, lessonProgress, type StudentHistoryEntry } from "@/lib/domain";
 import { formatDate } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { HomeworkStatus, Learner } from "@/lib/types";
@@ -48,7 +48,7 @@ export function LearnerActions({ learner }: { learner: Learner }) {
         // Live lesson is another product area; for now this opens a placeholder.
         <Link
           href={contextHref("/live", learner.id, { lesson: inProgress.lesson.id })}
-          title={inProgress.lesson.title}
+          title={[inProgress.lesson.title, progressHint(lessonProgress(data, current))].filter(Boolean).join(" · ")}
           className={buttonClass("primary")}
         >
           Продолжить урок
@@ -62,6 +62,11 @@ export function LearnerActions({ learner }: { learner: Learner }) {
       )}
     </div>
   );
+}
+
+/** «2 из 4» in the hint on «Продолжить урок», as on the textbook progress bar. */
+function progressHint(progress: ReturnType<typeof lessonProgress>): string | null {
+  return progress && `${progress.reached} из ${progress.total}`;
 }
 
 type HistoryFilter = "all" | HomeworkStatus;
@@ -114,7 +119,7 @@ function HistoryRow({ entry, learnerId }: { entry: StudentHistoryEntry; learnerI
           {[entry.group?.name, entry.textbook?.title, formatDate(entry.lastActivityAt)].filter(Boolean).join(" · ")}
         </p>
       </div>
-      <LessonStatusText lesson={entry.status} homework={entry.homework} />
+      <LessonStatusText lesson={entry.status} homework={entry.homework} progress={entry.progress} />
     </Link>
   );
 }
