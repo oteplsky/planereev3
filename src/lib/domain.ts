@@ -10,6 +10,7 @@ import type {
   HomeworkAssignment,
   HomeworkStatus,
   HomeworkTargetType,
+  Learner,
   LearnerLesson,
   Lesson,
   LessonBlock,
@@ -267,6 +268,12 @@ export interface HistoryEntry {
   lastActivityAt: string;
 }
 
+/** A line in a student's history: their own lesson, or one taught to a group they're in. */
+export interface StudentHistoryEntry extends HistoryEntry {
+  /** The group the lesson was taught to; null for the student's own lessons. */
+  group: Learner | null;
+}
+
 const homeworkPriority: HomeworkStatus[] = ["assigned", "completed", "reviewed"];
 
 /** Assigned work comes first, then work waiting for review, then reviewed. */
@@ -309,6 +316,19 @@ export function getLessonHistory(data: AppData, learnerId: string): HistoryEntry
     });
   }
   return entries.sort(latestFirst);
+}
+
+/**
+ * Everything a student took part in: their own lessons and the lessons of each group they're in,
+ * newest first. Group lessons still belong to the group — the same copy for every member — so they
+ * carry the group and open in its context. A student can be in a group and study one-to-one at once.
+ */
+export function getStudentHistory(data: AppData, learnerId: string): StudentHistoryEntry[] {
+  const own = getLessonHistory(data, learnerId).map((e) => ({ ...e, group: null }));
+  const fromGroups = data.learners
+    .filter((g) => g.type === "group" && g.memberIds?.includes(learnerId))
+    .flatMap((group) => getLessonHistory(data, group.id).map((e) => ({ ...e, group })));
+  return [...own, ...fromGroups].sort(latestFirst);
 }
 
 /** The learner's homework on this lesson, summarized (see `homeworkSummary`). */

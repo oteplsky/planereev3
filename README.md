@@ -42,20 +42,32 @@ The UI never says "copy" — it says «Общий материал» and «Ве�
 ## A learner's textbooks
 
 In a learner context, textbooks used with the learner come first in the library, most recently used first.
-Their cards and the textbook page show progress — finished lessons out of all — and the next lesson: the first
-untouched one after the furthest lesson taught (`textbookProgress`). Lessons skipped earlier are not suggested.
-With no lesson in progress, that next lesson takes the current-lesson slot with «Начать урок».
+Their cards and the textbook page show progress: finished lessons out of all (`textbookProgress`).
+There are no learning paths: nothing is suggested as the next lesson. The learner page only leads back
+to a lesson — «Продолжить урок» while one is in progress, otherwise «Последний урок».
 
 ## The catalog
 
-«Каталог» lists Planeree's textbooks, the same for every teacher. «Добавить в библиотеку» gives the
-teacher an independent copy at the library root (`addTextbookFromCatalog`): the author stays, and later
-catalog changes never reach it. The catalog ignores the learner context; a teacher who came from a learner
-gets `?from=` — breadcrumbs back and «Открыть для Анны» — and nothing else changes.
+The catalog is the «Готовые материалы» half of the library's «Мои материалы / Готовые материалы» switch:
+Planeree's textbooks, the same for every teacher, under the library's own search and filters (`/catalog`
+only redirects there). «Добавить в библиотеку» gives the teacher an independent copy at the library root
+(`addTextbookFromCatalog`): the author stays, and later catalog changes never reach it.
+The catalog ignores the learner context. A teacher who opens a catalog textbook from a learner's library
+gets `?from=` — a breadcrumb back to the learner and «Открыть для Анны» after adding — and nothing else changes.
 Materials by someone else show their author; the library's «Источник» filter appears once there are any.
 
-Deleting a textbook, section or lesson is blocked (with an explanation) when it would lose
-learner history. Deleting a folder never deletes materials: its contents move to the library root.
+## Sharing
+
+«Поделиться» shares one folder, textbook or lesson per link. A save link is created on demand
+(«Создать ссылку») with a random token (`/shared/s/<token>`) and a save limit — 1 by default, any number,
+or «Без ограничений». The share dialog shows how many saved and who; there is no revoke or expiry.
+Anything with someone else's material inside has no «Поделиться» at all.
+
+## Deleting
+
+Deleting a textbook, section or lesson is allowed after a warning: learners keep their copies,
+history and homework under the title they knew. Deleting a folder never deletes materials:
+its contents move to the library root.
 
 ## Where things are
 
@@ -68,7 +80,7 @@ src/lib/
   store.ts        Zustand store persisted to localStorage; thin wrapper over domain.ts
   demo-data.ts    Learners, folders, textbooks, lessons and histories (spec §14)
   catalog.ts      The public catalog: Planeree's textbooks, read-only and not persisted
-  context.ts      Learner context from `?learner=` and link helper
+  context.ts      Learner context from `?learner=`, the catalog's `?from=` and link helpers
   learners.ts     Initials, labels, genitive names («для Анны»)
   format.ts       Russian plurals and dates
 src/components/
@@ -76,10 +88,11 @@ src/components/
   library/        The one Library component, shared by global and learner contexts
   catalog/        Catalog grid, read-only textbook and lesson previews, «Добавить в библиотеку»
   textbook/       Textbook: creation form, editable header (cover, metadata), flat or sectioned structure
-  learner/        Learner workspace: current lesson, lesson history chips with homework marks
+  learner/        Learner workspace and profile: current or last lesson, lesson history
   lesson/         Lesson placeholder: blocks, editor, homework dialog
+  shared/         What a shared link opens: view and save screens
   live/           Placeholder for the live lesson (another product area)
-src/app/          Routes: /library, /textbook/[id], /lesson/[id], /live
+src/app/          Routes: /prototype, /library, /catalog, /textbook/[id], /lesson/[id], /shared/…, /live
 ```
 
 Context is part of the URL — `/library?learner=anna`, `/lesson/les_present_simple?learner=anna` —
@@ -89,17 +102,20 @@ so refresh and links keep it. No `learner` means the global library.
 
 | Scenario | Try this |
 |---|---|
+| Prototype launcher | `/prototype` → «Демо» or «Новый преподаватель» → «Открыть» |
 | Global content | «Библиотека» → the «+» tiles at the start of Папки and Материалы, ⋯ menus; open a textbook to manage sections |
-| Textbooks | «Добавить материал» → fill the form → the new textbook opens ready to edit. Switch «Использовать разделы» before adding lessons; drag sections and lessons by their handles (or focus a handle and press ↑ ↓) |
+| Textbooks | «Добавить материал» → fill the form → the new textbook opens ready to edit. «Добавить раздел» to split it into sections; drag sections and lessons by their handles (or focus a handle and press ↑ ↓) |
 | Filters | Предмет · Возрастная группа · Уровень under the search, in the library and in student and group pages. They search every folder; lessons inside textbooks use the textbook's metadata |
 | Learner navigation | Switch Библиотека → Анна → Максим in the top strip |
 | Personalized lesson | Анна → English File Elementary → Present Simple → «Адаптировать урок» → add an exercise → save. Open the same lesson for Максим: it isn't there |
 | Global edits don't propagate | Библиотека → Present Simple → «Редактировать» → change a block. Анна keeps hers; Максим sees the change |
-| History | София → any lesson → «Начать индивидуальный урок» → «Завершить урок» → it appears as a chip in «История уроков» |
+| History | София → any lesson → «Начать индивидуальный урок» → «Завершить урок» → it appears in «История уроков» |
+| Catalog | Анна → «Готовые материалы» → a textbook → «Добавить в библиотеку» → «Открыть для Анны» |
+| Sharing | ⋯ on your own textbook → «Поделиться» → «Создать ссылку» |
 | Live lesson (not built) | Анна → «Продолжить урок» opens a «пока строится» page; live lessons belong to another product area |
-| Homework | Максим → lesson → «Назначить домашку»; the lesson's chip gets a homework mark. Change status from the badge in the lesson header |
+| Homework | Максим → lesson → «Назначить домашку»; the lesson's card gets a homework status. Change status from the badge in the lesson header |
 | Student profile | Click a student's name (e.g. Паша, with a picture avatar) → profile panel: email, schedule, balance, notes |
-| Groups | Группа B1 → its students → Ксения: «Индивидуально» is her page's context, «Группа B1» leads back to the group («Начать урок с группой») |
+| Groups | Группа B1 → a lesson → «Начать урок с группой». A student's groups are a line in their profile. Ксения → «История уроков»: her own lessons and Группа B1's, marked with the group |
 
 **Reset demo data:** run `localStorage.removeItem("planeree-library")` in the browser console
 and reload. Changing the data shape? Bump `STORAGE_VERSION` in `store.ts`; older saved data is

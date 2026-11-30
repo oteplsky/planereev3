@@ -460,6 +460,9 @@ const learnerLessons: LearnerLesson[] = [
   learnerCopy("ll_sofia_past", "sofia", "les_past_simple", at("2026-09-24", "12:00")),
   learnerCopy("ll_sofia_weekend", "sofia", "les_my_weekend", at("2026-09-29", "12:00")),
   learnerCopy("ll_sofia_hobbies", "sofia", "les_hobbies", at("2026-10-03", "12:00")),
+  // Ксения's one-to-one lessons on Saturdays, next to Группа B1 on Tuesdays.
+  learnerCopy("ll_kseniya_past", "kseniya", "les_past_simple", at("2026-10-03", "10:00")),
+  learnerCopy("ll_kseniya_hobbies", "kseniya", "les_hobbies", at("2026-10-10", "10:00")),
 
   // Группа B1
   learnerCopy("ll_b1_qf", "group_b1", "les_question_forms", at("2026-09-30", "19:00")),
@@ -494,6 +497,8 @@ const sessions: LessonSession[] = [
   session("ses_sofia_past", "sofia", "ll_sofia_past", at("2026-09-24", "12:00"), at("2026-09-24", "13:00")),
   session("ses_sofia_weekend", "sofia", "ll_sofia_weekend", at("2026-09-29", "12:00"), at("2026-09-29", "13:00")),
   session("ses_sofia_hobbies", "sofia", "ll_sofia_hobbies", at("2026-10-03", "12:00"), at("2026-10-03", "13:00")),
+  session("ses_kseniya_past", "kseniya", "ll_kseniya_past", at("2026-10-03", "10:00"), at("2026-10-03", "11:00")),
+  session("ses_kseniya_hobbies", "kseniya", "ll_kseniya_hobbies", at("2026-10-10", "10:00"), at("2026-10-10", "11:00")),
 
   session("ses_b1_qf", "group_b1", "ll_b1_qf", at("2026-09-30", "19:00"), at("2026-09-30", "20:30")),
   session("ses_b1_nt", "group_b1", "ll_b1_nt", at("2026-10-05", "19:00"), at("2026-10-05", "20:30")),
@@ -536,6 +541,7 @@ const homeworkAssignments: HomeworkAssignment[] = [
   homework("hw_sofia_past", "sofia", "ll_sofia_past", "blk_pas_2", at("2026-09-24", "13:00"), "reviewed", at("2026-09-26", "18:00"), at("2026-09-27", "10:00")),
   homework("hw_sofia_weekend", "sofia", "ll_sofia_weekend", null, at("2026-09-29", "13:00"), "reviewed", at("2026-10-01", "18:00"), at("2026-10-02", "10:00")),
   homework("hw_sofia_hobbies", "sofia", "ll_sofia_hobbies", "blk_hb_2", at("2026-10-03", "13:00"), "completed", at("2026-10-06", "18:00")),
+  homework("hw_kseniya_past", "kseniya", "ll_kseniya_past", null, at("2026-10-03", "11:00"), "reviewed", at("2026-10-05", "18:00"), at("2026-10-06", "10:00")),
 
   homework("hw_b1_qf", "group_b1", "ll_b1_qf", "blk_qf_2", at("2026-09-30", "20:30"), "reviewed", at("2026-10-02", "18:00"), at("2026-10-03", "10:00")),
   homework("hw_b1_nt", "group_b1", "ll_b1_nt", "blk_nt_2", at("2026-10-05", "20:30"), "assigned"),

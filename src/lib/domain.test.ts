@@ -133,6 +133,36 @@ describe("Scenario 5 — lesson history", () => {
   });
 });
 
+describe("a student's history with group lessons", () => {
+  it("shows a student's own lessons and their group's, the group ones labelled", () => {
+    const data = createDemoData();
+    const history = d.getStudentHistory(data, "kseniya");
+    const own = d.getLessonHistory(data, "kseniya");
+    const group = d.getLessonHistory(data, "group_b1");
+    expect(own.length).toBeGreaterThan(0);
+    expect(history).toHaveLength(own.length + group.length);
+    expect(history.filter((h) => h.group === null)).toHaveLength(own.length);
+    expect(history.filter((h) => h.group?.id === "group_b1")).toHaveLength(group.length);
+    const times = history.map((h) => h.lastActivityAt);
+    expect(times).toEqual([...times].sort().reverse());
+  });
+
+  it("a student who has only studied in a group sees the group's lessons", () => {
+    const data = createDemoData();
+    expect(d.getLessonHistory(data, "olga")).toHaveLength(0);
+    const history = d.getStudentHistory(data, "olga");
+    expect(history.length).toBeGreaterThan(0);
+    expect(history.every((h) => h.group?.id === "group_b1")).toBe(true);
+  });
+
+  it("a group's own history is unchanged", () => {
+    const data = createDemoData();
+    const history = d.getStudentHistory(data, "group_b1");
+    expect(history).toHaveLength(d.getLessonHistory(data, "group_b1").length);
+    expect(history.every((h) => h.group === null)).toBe(true);
+  });
+});
+
 describe("lesson status for a learner", () => {
   it("reflects the latest session, and is null when only browsed or only assigned", () => {
     let data = createDemoData();
