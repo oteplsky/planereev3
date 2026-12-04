@@ -25,7 +25,8 @@ export interface CardActions {
   extra?: MenuItem[];
 }
 
-function actionItems(actions: CardActions): MenuItem[] {
+/** The ⋯ menu items for a material, in the same order on cards and on the material's own page. */
+export function actionItems(actions: CardActions): MenuItem[] {
   const items: MenuItem[] = [];
   if (actions.onRename) items.push({ label: "Переименовать", icon: <Pencil {...iconProps} />, onSelect: actions.onRename });
   if (actions.onShare) items.push({ label: "Поделиться", icon: <Share2 {...iconProps} />, onSelect: actions.onShare });

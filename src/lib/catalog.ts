@@ -1,7 +1,8 @@
 // The public catalog: Planeree's own textbooks, the same for every teacher. Read-only and not persisted;
 // «Добавить в библиотеку» copies a textbook into the teacher's library (see addTextbookFromCatalog).
 
-import type { MaterialMeta } from "./meta";
+import { newBlock } from "./blocks";
+import type { Level, MaterialMeta } from "./meta";
 import type { AccentColor, Author, Lesson, Textbook } from "./types";
 import type { Materials } from "./domain";
 
@@ -23,11 +24,11 @@ interface TextbookSpec {
   sections?: [string, LessonSpec[]][];
 }
 
-const meta = (subject: MaterialMeta["subject"], ageGroup: MaterialMeta["ageGroup"], level: MaterialMeta["level"], customSubject = ""): MaterialMeta => ({
+const meta = (subject: MaterialMeta["subject"], ageGroup: MaterialMeta["ageGroup"], level: Level, customSubject = ""): MaterialMeta => ({
   subject,
   customSubject,
   ageGroup,
-  level,
+  levels: [level],
 });
 
 const specs: TextbookSpec[] = [
@@ -157,8 +158,8 @@ function build(spec: TextbookSpec): { textbook: Textbook; lessons: Lesson[] } {
       folderId: null,
       content: {
         blocks: [
-          { id: `${id}_1`, type: "text", title: "Теория", content: theory },
-          { id: `${id}_2`, type: "exercise", title: `Упражнение 1. ${exerciseTitle}`, content: task },
+          newBlock("text", { id: `${id}_1`, instruction: "Теория", text: theory }),
+          newBlock("essay", { id: `${id}_2`, instruction: `Упражнение 1. ${exerciseTitle}`, prompt: task }),
         ],
       },
       cover: null,

@@ -2,6 +2,7 @@
 
 import { ArrowLeft, BookOpen, Check, ChevronRight, Folder as FolderIcon, LibraryBig } from "lucide-react";
 import { useState } from "react";
+import { LessonDetailsDialog } from "@/components/lesson/LessonDetailsDialog";
 import { TextbookDetailsDialog } from "@/components/textbook/TextbookDetailsDialog";
 import { ConfirmDialog, Dialog, NoticeDialog, PromptDialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -41,9 +42,8 @@ export function requestDelete(data: AppData, target: Target): DialogState {
   return reason ? { type: "blocked", reason } : { type: "delete", target };
 }
 
-/** Single-field creation. Textbooks have their own form (TextbookDetailsDialog). */
+/** Single-field creation. Textbooks and lessons have their own forms (TextbookDetailsDialog, LessonDetailsDialog). */
 const createCopy = {
-  lesson: { title: "Новый урок", label: "Название урока", placeholder: "Например, Present Perfect", done: "Урок создан" },
   folder: { title: "Новая папка", label: "Название папки", placeholder: "Например, Грамматика", done: "Папка создана" },
 };
 
@@ -62,7 +62,7 @@ interface LibraryDialogsProps {
 
 export function LibraryDialogs({ state, onClose, folderId, onDeleted, onTextbookCreated }: LibraryDialogsProps) {
   const store = useStore();
-  const simpleCreate = state?.type === "create" && state.kind !== "textbook" ? createCopy[state.kind] : null;
+  const simpleCreate = state?.type === "create" && state.kind === "folder" ? createCopy.folder : null;
 
   return (
     <>
@@ -74,11 +74,19 @@ export function LibraryDialogs({ state, onClose, folderId, onDeleted, onTextbook
         submitLabel="Создать"
         onClose={onClose}
         onSubmit={(title) => {
-          if (state?.type !== "create" || !simpleCreate) return;
+          if (!simpleCreate) return;
           // Folders exist only at the root: no nesting in the MVP.
-          if (state.kind === "folder") store.createFolder(title, null);
-          else store.createLesson(title, { folderId });
+          store.createFolder(title, null);
           toast(simpleCreate.done);
+        }}
+      />
+
+      <LessonDetailsDialog
+        open={state?.type === "create" && state.kind === "lesson"}
+        onClose={onClose}
+        onSubmit={(details) => {
+          store.createLesson(details, { folderId });
+          toast("Урок создан");
         }}
       />
 

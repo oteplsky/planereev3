@@ -12,22 +12,72 @@ import type {
   Textbook,
 } from "./types";
 import type { AgeGroup, Level } from "./meta";
+import {
+  blockTitle,
+  isInteractive,
+  newBlock,
+  type AudioBlock,
+  type ChoiceBlock,
+  type EssayBlock,
+  type GapMode,
+  type GapsBlock,
+  type ImageBlock,
+  type MatchingBlock,
+  type OrderBlock,
+  type ScrambleBlock,
+  type TextBlock,
+} from "./blocks";
 import { PLANEREE } from "./catalog";
 
 const at = (date: string, time = "10:00") => `${date}T${time}:00.000Z`;
 
-const text = (id: string, title: string, content: string): LessonBlock => ({
-  id,
-  type: "text",
-  title,
-  content,
-});
-const exercise = (id: string, title: string, content: string): LessonBlock => ({
-  id,
-  type: "exercise",
-  title,
-  content,
-});
+const text = (id: string, instruction: string, body: string, patch: Partial<TextBlock> = {}): LessonBlock =>
+  newBlock("text", { id, instruction, text: body, ...patch });
+/** An open task: the learner answers in writing. */
+const exercise = (id: string, instruction: string, prompt: string, patch: Partial<EssayBlock> = {}): LessonBlock =>
+  newBlock("essay", { id, instruction, prompt, ...patch });
+const gaps = (id: string, instruction: string, mode: GapMode, body: string, patch: Partial<GapsBlock> = {}): LessonBlock =>
+  newBlock("gaps", { id, instruction, mode, text: body, ...patch });
+/** Questions as [question, ...options]; options starting with «*» are correct. */
+const choice = (id: string, instruction: string, questions: string[][], patch: Partial<ChoiceBlock> = {}): LessonBlock =>
+  newBlock("choice", {
+    id,
+    instruction,
+    questions: questions.map(([q, ...options], qi) => ({
+      id: `${id}_q${qi}`,
+      text: q,
+      options: options.map((o, oi) => ({ id: `${id}_q${qi}_${oi}`, text: o.replace(/^\*/, ""), correct: o.startsWith("*") })),
+    })),
+    ...patch,
+  });
+const matching = (id: string, instruction: string, pairs: [string, string][], patch: Partial<MatchingBlock> = {}): LessonBlock =>
+  newBlock("matching", { id, instruction, pairs: pairs.map(([left, right], i) => ({ id: `${id}_${i}`, left, right })), ...patch });
+const scramble = (id: string, instruction: string, sentences: string[], patch: Partial<ScrambleBlock> = {}): LessonBlock =>
+  newBlock("scramble", { id, instruction, sentences, ...patch });
+const order = (id: string, instruction: string, parts: string[], patch: Partial<OrderBlock> = {}): LessonBlock =>
+  newBlock("order", { id, instruction, parts, ...patch });
+const audio = (id: string, instruction: string, transcript: string, patch: Partial<AudioBlock> = {}): LessonBlock =>
+  newBlock("audio", {
+    id,
+    instruction,
+    transcript,
+    tracks: [{ id: `${id}_t0`, kind: "voice", src: "", name: "Озвучка ИИ" }],
+    ...patch,
+  });
+const images = (id: string, instruction: string, items: [name: string, svg: string][], patch: Partial<ImageBlock> = {}): LessonBlock =>
+  newBlock("image", {
+    id,
+    instruction,
+    images: items.map(([name, svg], i) => ({ id: `${id}_${i}`, name, src: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` })),
+    ...patch,
+  });
+
+/** A flat 3:2 scene: background, a big emoji-free shape, a caption. */
+const scene = (bg: string, fg: string, shape: string, caption: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400"><rect width="600" height="400" fill="${bg}"/>${shape.replaceAll("FG", fg)}<text x="300" y="360" font-family="system-ui,sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="${fg}">${caption}</text></svg>`;
+const SUNRISE = scene("#FFF4D6", "#B5651D", '<circle cx="300" cy="230" r="90" fill="#FFC94D"/><rect x="0" y="230" width="600" height="80" fill="#FFF4D6"/><line x1="120" y1="230" x2="480" y2="230" stroke="FG" stroke-width="6"/>', "7:00 — wake up");
+const COFFEE = scene("#EAF4EC", "#2F6B3A", '<rect x="230" y="120" width="130" height="150" rx="18" fill="FG"/><path d="M360 150 q60 0 60 50 t-60 50" fill="none" stroke="FG" stroke-width="16"/><path d="M265 100 q15 -25 0 -50 M300 100 q15 -25 0 -50 M335 100 q15 -25 0 -50" stroke="FG" stroke-width="6" fill="none"/>', "8:00 — have breakfast");
+const BUS = scene("#E7EFFB", "#1F4E9C", '<rect x="150" y="120" width="300" height="150" rx="24" fill="FG"/><rect x="175" y="140" width="70" height="55" rx="8" fill="#E7EFFB"/><rect x="265" y="140" width="70" height="55" rx="8" fill="#E7EFFB"/><rect x="355" y="140" width="70" height="55" rx="8" fill="#E7EFFB"/><circle cx="215" cy="275" r="24" fill="#333"/><circle cx="385" cy="275" r="24" fill="#333"/>', "8:30 — go to work");
 const adapted = (block: LessonBlock): LessonBlock => ({ ...block, adapted: true });
 
 function lesson(
@@ -86,17 +136,52 @@ const textbookLessons: Lesson[] = [
     exercise("blk_intro_2", "Упражнение 1. Представьтесь", "Расскажите о себе в трёх предложениях."),
   ], { textbookId: efe }),
   lesson("les_present_simple", "Present Simple", [
-    text("blk_ps_1", "Правило", "I work, she works. Do you work? She doesn't work."),
-    exercise("blk_ps_2", "Упражнение 1. Вставьте глагол", "She ___ (live) in London. They ___ (play) tennis on Sundays."),
-    exercise("blk_ps_3", "Упражнение 2. Вопросы", "Составьте вопросы: you / like / coffee?"),
+    text("blk_ps_1", "Прочитайте правило", [
+      "# Present Simple",
+      "Привычки, расписание и факты.",
+      "",
+      "- I / you / we / they **work**",
+      "- he / she / it **works**",
+      "",
+      "> Do you work? — Yes, I do.",
+      "> She ==doesn't== work on Sundays.",
+    ].join("\n"), { teacherNote: "Сначала спросите, что ученик делает каждое утро, и только потом открывайте правило." }),
+    gaps("blk_ps_2", "Вставьте глагол в нужной форме", "input",
+      "She [lives](live) in London. They [play](play) tennis on Sundays. My brother [doesn't work|does not work](not / work) at weekends. [Does](do) your mum [drink](drink) coffee?"),
+    choice("blk_ps_3", "Выберите правильный вариант", [
+      ["He ___ to school by bus.", "go", "*goes", "going"],
+      ["___ they live in Moscow?", "*Do", "Does", "Are"],
+      ["I ___ like fish.", "*don't", "doesn't", "not"],
+    ]),
+    scramble("blk_ps_4", "Соберите вопрос", ["Do | you | like | coffee?", "What time | does | she | get up?", "Where | do | your parents | live?"]),
+    matching("blk_ps_5", "Соедините начало и конец", [
+      ["I get up", "at 7 o'clock."],
+      ["She drinks", "green tea."],
+      ["We go", "to the gym on Fridays."],
+      ["He never", "eats meat."],
+    ]),
+    audio("blk_ps_6", "Послушайте: во сколько Том встаёт?",
+      "Hi, I'm Tom. I get up at six o'clock every day. I have a shower and I drink a cup of coffee. Then I go to work by bike.",
+      { teacherNote: "Транскрипт откройте только после второго прослушивания." }),
+    exercise("blk_ps_7", "Расскажите о своём будном дне", "Напишите 5–6 предложений: когда вы встаёте, что едите на завтрак, как добираетесь до работы.", { minWords: 40 }),
   ], { textbookId: efe }),
   lesson("les_daily_routines", "Daily Routines", [
-    text("blk_dr_1", "Лексика", "get up, have breakfast, go to work, get home"),
-    exercise("blk_dr_2", "Упражнение 1. Мой день", "Опишите свой обычный день."),
+    images("blk_dr_1", "Посмотрите на картинки и назовите действия", [["Утро", SUNRISE], ["Завтрак", COFFEE], ["Дорога", BUS]]),
+    text("blk_dr_3", "Лексика", "get up · have breakfast · go to work · get home · go to bed"),
+    order("blk_dr_4", "Расставьте день Кейт по порядку", [
+      "Kate wakes up at seven.",
+      "She has a shower and gets dressed.",
+      "She has breakfast with her family.",
+      "She takes the bus to work.",
+      "In the evening she goes to the gym.",
+    ]),
+    exercise("blk_dr_2", "Опишите свой обычный день", "Опишите свой обычный день."),
   ], { textbookId: efe }),
   lesson("les_past_simple", "Past Simple", [
-    text("blk_pas_1", "Правило", "I worked, I went. Did you go? I didn't go."),
-    exercise("blk_pas_2", "Упражнение 1. Неправильные глаголы", "go → ___, see → ___, have → ___"),
+    text("blk_pas_1", "Правило", "I **worked**, I **went**. Did you go? I didn't go."),
+    gaps("blk_pas_2", "Выберите форму глагола", "select",
+      "Yesterday I [went|go|gone] to the cinema. We [saw|see|seen] a great film. After that we [had|have|has] dinner in a small café."),
+    matching("blk_pas_3", "Неправильные глаголы", [["go", "went"], ["see", "saw"], ["have", "had"], ["buy", "bought"], ["take", "took"]]),
   ], { textbookId: efe }),
   lesson("les_my_weekend", "My Weekend", [
     text("blk_mw_1", "Разговор", "What did you do last weekend?"),
@@ -106,7 +191,9 @@ const textbookLessons: Lesson[] = [
   // English File Pre-Intermediate
   lesson("les_present_continuous", "Present Continuous", [
     text("blk_pc_1", "Правило", "I'm working now. Are you listening?"),
-    exercise("blk_pc_2", "Упражнение 1. Что происходит?", "Опишите картинку: что делают люди?"),
+    gaps("blk_pc_2", "Что происходит? Перетащите слова", "drag",
+      "Look! The children [are playing] in the garden. Mum [is cooking] dinner, and I [am reading] a book.",
+      { distractors: ["plays", "cooked"] }),
   ], { textbookId: efp }),
   lesson("les_countable", "Countable and Uncountable", [
     text("blk_cu_1", "Правило", "some apples, some water, a lot of, much, many"),
@@ -148,7 +235,7 @@ const textbookLessons: Lesson[] = [
   ], { textbookId: gpa }),
   lesson("les_articles", "Articles", [
     text("blk_ar_1", "Правило", "a / an / the / —"),
-    exercise("blk_ar_2", "Упражнение 1. Вставьте артикль", "I saw ___ cat. ___ cat was black."),
+    gaps("blk_ar_2", "Вставьте артикль", "drag", "I saw [a] cat in the street. [The] cat was black. My sister is [an] engineer."),
   ], { textbookId: gpa }),
 ];
 
@@ -323,11 +410,11 @@ const textbookSpecs: TextbookSpec[] = [
 ];
 
 /** Every demo textbook is English; age group and level vary so the library filters have something to show. */
-const textbookMeta: Record<string, [AgeGroup, Level, description: string]> = {
+const textbookMeta: Record<string, [AgeGroup, Level | Level[], description: string]> = {
   [efe]: ["adults", "a1", "Курс для взрослых, которые начинают с нуля или возвращаются к языку."],
   [efp]: ["adults", "a2", ""],
   [spk]: ["adults", "b1", "Видео BBC и реальные ситуации общения."],
-  [bus]: ["adults", "b1", "Встречи, письма и переговоры."],
+  [bus]: ["adults", ["b1", "b2"], "Встречи, письма и переговоры."],
   [gpa]: ["teens", "a2", "Правила и упражнения по грамматике уровня A2."],
   [efi]: ["adults", "b1", ""],
   [otc]: ["adults", "b2", ""],
@@ -341,7 +428,7 @@ const textbooks: Textbook[] = textbookSpecs.map((spec) => {
   return {
     ...spec,
     description,
-    meta: { subject: "english", customSubject: "", ageGroup, level },
+    meta: { subject: "english", customSubject: "", ageGroup, levels: typeof level === "string" ? [level] : level },
     coverImage: null,
     // One textbook was added from the catalog, so the library shows a material by another author.
     ...(spec.id === phv ? { author: PLANEREE, catalogSourceId: "cat_phrasal" } : { author: null, catalogSourceId: null }),
@@ -401,7 +488,30 @@ const standaloneLessons: Lesson[] = [
   simpleLesson(["les_make_do", "Make and Do", "make a decision, do homework, make a mistake, do the shopping", "Make или do?", "___ a cake, ___ your best, ___ a phone call"], { folderId: "fld_vocabulary", cover: "green" }),
 ];
 
-const lessons = [...textbookLessons, ...moreTextbookLessons, ...standaloneLessons];
+/** Standalone lessons have their own metadata; a few are left without it, as teachers leave them. */
+const standaloneMeta: Record<string, [AgeGroup, Level[]]> = {
+  les_small_talk: ["adults", ["b1"]],
+  les_directions: ["adults", ["a1", "a2"]],
+  les_shopping: ["adults", ["a1"]],
+  les_restaurant: ["adults", ["a2"]],
+  les_modals: ["teens", ["a2", "b1"]],
+  les_comparatives: ["teens", ["a2"]],
+  les_reported_speech: ["adults", ["b1", "b2"]],
+  les_second_conditional: ["adults", ["b1"]],
+  les_debate_remote: ["adults", ["b2", "c1"]],
+  les_describing_people: ["teens", ["a2"]],
+  les_time_idioms: ["adults", ["b2"]],
+  les_make_do: ["teens", ["b1"]],
+  les_hobbies: ["teens", ["a2"]],
+  les_travel: ["adults", ["a2", "b1"]],
+  les_job_interview: ["adults", ["b1", "b2"]],
+  les_conditionals: ["teens", ["b1"]],
+};
+
+const lessons = [...textbookLessons, ...moreTextbookLessons, ...standaloneLessons].map((l) => {
+  const meta = l.textbookId === null ? standaloneMeta[l.id] : undefined;
+  return meta ? { ...l, meta: { subject: "english" as const, customSubject: "", ageGroup: meta[0], levels: meta[1] } } : l;
+});
 const lessonById = (id: string) => lessons.find((l) => l.id === id)!;
 
 // ───────────── Learner versions, sessions, homework ─────────────
@@ -522,7 +632,7 @@ function homework(
     id,
     learnerId,
     learnerLessonId,
-    title: block ? block.title : lessonById(ll.sourceLessonId).title,
+    title: block ? blockTitle(block) : lessonById(ll.sourceLessonId).title,
     targetType: block ? "exercise" : "lesson",
     targetId: block ? block.id : ll.id,
     snapshot: structuredClone(block ? [block] : ll.content.blocks),
@@ -583,12 +693,12 @@ function longHistory(learnerId: string, time: string, before: string, lessonIds:
 
     const status = homeworkPlan(i, offset);
     if (!status) return;
-    const block = ll.content.blocks.find((b) => b.type === "exercise") ?? null;
+    const block = ll.content.blocks.find(isInteractive) ?? null;
     result.homework.push({
       id: `hw_${key}`,
       learnerId,
       learnerLessonId: ll.id,
-      title: block ? block.title : lessonById(lessonId).title,
+      title: block ? blockTitle(block) : lessonById(lessonId).title,
       targetType: block ? "exercise" : "lesson",
       targetId: block ? block.id : ll.id,
       snapshot: structuredClone(block ? [block] : ll.content.blocks),

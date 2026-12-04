@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { blockTitle, blockTypes, isInteractive } from "@/lib/blocks";
 import type { HomeworkTarget } from "@/lib/domain";
 import { count } from "@/lib/format";
 import type { LessonBlock } from "@/lib/types";
@@ -17,8 +18,8 @@ interface AssignHomeworkDialogProps {
 }
 
 /**
- * Spec §10: assign the whole lesson, a section, or one exercise. With mock content,
- * theory blocks stand in for sections and exercise blocks for exercises. No deadline.
+ * Spec §10: assign the whole lesson or one block. Material blocks (text, media) stand in for sections
+ * until lessons have them; exercise blocks are exercises. No deadline.
  */
 export function AssignHomeworkDialog({ open, learnerGenitive, blocks, onAssign, onClose }: AssignHomeworkDialogProps) {
   return (
@@ -35,8 +36,8 @@ function AssignForm({ learnerGenitive, blocks, onAssign, onClose }: Omit<AssignH
     { value: "lesson", label: "Весь урок", hint: count(blocks.length, ["блок", "блока", "блоков"]) },
     ...blocks.map((b) => ({
       value: b.id,
-      label: b.title,
-      hint: b.type === "exercise" ? "Упражнение" : "Раздел урока",
+      label: blockTitle(b),
+      hint: blockTypes[b.type].label,
     })),
   ];
 
@@ -44,7 +45,7 @@ function AssignForm({ learnerGenitive, blocks, onAssign, onClose }: Omit<AssignH
     if (choice === "lesson") onAssign({ type: "lesson" });
     else {
       const block = blocks.find((b) => b.id === choice)!;
-      onAssign({ type: block.type === "exercise" ? "exercise" : "section", blockId: block.id });
+      onAssign({ type: isInteractive(block) ? "exercise" : "section", blockId: block.id });
     }
     onClose();
   };

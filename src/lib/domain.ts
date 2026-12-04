@@ -15,12 +15,13 @@ import type {
   Lesson,
   LessonBlock,
   LessonSession,
-  MockLessonContent,
+  LessonContent,
   Result,
   ShareLink,
   ShareSave,
   Textbook,
 } from "./types";
+import { blockTitle, newBlock, sameBlock } from "./blocks";
 import { matchesFilters, migrateMeta, normalizeMeta, sortLevels, type Level, type MaterialMeta, type MetaFilters, noFilters } from "./meta";
 
 export function makeId(prefix: string): string {
@@ -35,7 +36,7 @@ const ok = (data: AppData): Result => ({ ok: true, data });
 export interface ResolvedLesson {
   lesson: Lesson;
   /** Content the teacher should see in this context. */
-  content: MockLessonContent;
+  content: LessonContent;
   /** The learner's own version, if one exists. Null in the global context. */
   learnerLesson: LearnerLesson | null;
 }
@@ -133,7 +134,7 @@ export function ensureLearnerLesson(
 export function updateGlobalLessonContent(
   data: AppData,
   lessonId: string,
-  content: MockLessonContent,
+  content: LessonContent,
   now: string,
   title?: string,
 ): AppData {
@@ -154,7 +155,7 @@ export function updateLearnerLessonContent(
   data: AppData,
   learnerId: string,
   lessonId: string,
-  content: MockLessonContent,
+  content: LessonContent,
   now: string,
   title?: string,
 ): AppData {
@@ -176,18 +177,11 @@ export function markAdapted(before: LessonBlock[], after: LessonBlock[]): Lesson
   const original = new Map(before.map((b) => [b.id, b]));
   return after.map((block) => {
     const prev = original.get(block.id);
-    const changed = !prev || prev.title !== block.title || prev.content !== block.content || prev.type !== block.type;
-    return changed ? { ...block, adapted: true } : block;
+    return !prev || !sameBlock(prev, block) ? { ...block, adapted: true } : block;
   });
 }
 
-export function newBlock(
-  type: LessonBlock["type"],
-  title: string,
-  content: string,
-): LessonBlock {
-  return { id: makeId("blk"), type, title, content };
-}
+export { newBlock } from "./blocks";
 
 // ───────────────────────── Lesson lifecycle (spec §8) ─────────────────────────
 
@@ -460,7 +454,7 @@ export function assignHomework(
     const block = ll.content.blocks.find((b) => b.id === target.blockId);
     if (!block) throw new Error(`Block ${target.blockId} not found`);
     snapshot = [clone(block)];
-    title = block.title;
+    title = blockTitle(block);
     targetId = block.id;
   }
 
@@ -565,15 +559,19 @@ export function folderPath(data: AppData, folderId: string | null): Folder[] {
 /** A set of materials: the teacher's library or the catalog. */
 export type Materials = Pick<AppData, "textbooks" | "lessons">;
 
-/** Metadata that applies to a material. Textbook lessons inherit their textbook's; standalone lessons have none yet. */
+/**
+ * Metadata that applies to a material. A lesson inside a textbook has the textbook's and none of its own;
+ * a standalone lesson has its own, if the teacher filled it in.
+ */
 export function materialMeta(data: Materials, item: Textbook | Lesson): MaterialMeta | null {
-  if ("meta" in item) return item.meta;
-  return data.textbooks.find((t) => t.id === item.textbookId)?.meta ?? null;
+  if ("sections" in item) return item.meta;
+  if (item.textbookId) return data.textbooks.find((t) => t.id === item.textbookId)?.meta ?? null;
+  return item.meta ?? null;
 }
 
 /** Who made a material; null = the teacher. A lesson keeps its own author once set; otherwise it's its textbook's. */
 export function materialAuthor(data: Materials, item: Textbook | Lesson): Author | null {
-  if ("meta" in item) return item.author;
+  if ("sections" in item) return item.author;
   if (item.author !== undefined) return item.author;
   return data.textbooks.find((t) => t.id === item.textbookId)?.author ?? null;
 }
@@ -640,9 +638,10 @@ export function searchMaterials(
  */
 export function filterLevelOptions(data: Materials, filters: MetaFilters): Level[] {
   const scope = { ...filters, level: null };
-  return sortLevels(
-    data.textbooks.filter((t) => matchesFilters(t.meta, scope)).flatMap((t) => (t.meta.level ? [t.meta.level] : [])),
-  );
+  const metas = [...data.textbooks, ...data.lessons.filter((l) => l.textbookId === null)]
+    .map((item) => materialMeta(data, item))
+    .filter((meta) => matchesFilters(meta, scope));
+  return sortLevels(metas.flatMap((meta) => meta?.levels ?? []));
 }
 
 /** Saved data from earlier prototype versions, brought up to the current metadata options. */
@@ -658,6 +657,7 @@ export function migrateData(data: AppData): AppData {
   const migrated: AppData = {
     ...data,
     learnerLessons: data.learnerLessons.map((ll) => ({ ...ll, title: ll.title ?? null })),
+    lessons: data.lessons.map((l) => (l.meta ? { ...l, meta: migrateMeta(l.meta) } : l)),
     shareLinks: (data.shareLinks ?? []).map(migrateShareLink),
     textbooks: data.textbooks.map((t) => ({
       ...t,
@@ -807,9 +807,15 @@ export interface LessonPlacement {
   sectionId?: string;
 }
 
+/** What the teacher fills in for a lesson. Metadata only applies to a standalone lesson. */
+export interface LessonDetails {
+  title: string;
+  meta?: MaterialMeta;
+}
+
 export function createLesson(
   data: AppData,
-  title: string,
+  details: LessonDetails,
   placement: LessonPlacement,
   now: string,
 ): { data: AppData; lessonId: string } {
@@ -817,11 +823,12 @@ export function createLesson(
   const lessonId = makeId("les");
   next.lessons.push({
     id: lessonId,
-    title,
+    title: details.title.trim(),
+    ...(!placement.textbookId && details.meta ? { meta: normalizeMeta(details.meta) } : {}),
     textbookId: placement.textbookId ?? null,
     folderId: placement.textbookId ? null : (placement.folderId ?? null),
     content: {
-      blocks: [newBlock("text", "Введение", "Здесь появится содержание урока.")],
+      blocks: [newBlock("text")],
     },
     cover: null,
     position: placement.textbookId ? undefined : firstPosition(next, placement.folderId ?? null),
@@ -833,6 +840,17 @@ export function createLesson(
     (section ? section.lessonIds : tb.looseLessonIds).push(lessonId);
   }
   return { data: next, lessonId };
+}
+
+/** «Настройки урока»: title and, for a standalone lesson, metadata. */
+export function updateLessonDetails(data: AppData, lessonId: string, details: Partial<LessonDetails>, now: string): AppData {
+  const next = clone(data);
+  const lesson = next.lessons.find((l) => l.id === lessonId);
+  if (!lesson) return data;
+  if (details.title?.trim()) lesson.title = details.title.trim();
+  if (details.meta && lesson.textbookId === null) lesson.meta = normalizeMeta(details.meta);
+  lesson.updatedAt = now;
+  return next;
 }
 
 export function renameMaterial(
@@ -1010,6 +1028,7 @@ export function saveSharedLesson(
     folderId: null,
     content: { blocks: source.content.blocks.map((b) => ({ ...b, id: makeId("blk") })) },
     author: sharedLessonAuthor(data, source),
+    meta: clone(materialMeta(data, source) ?? undefined),
     sharedSourceId: source.id,
     position: firstPosition(next, null),
     updatedAt: now,
@@ -1376,6 +1395,8 @@ export function removeLessonFromTextbook(
   if (!lesson || !lesson.textbookId) return data;
   const tb = next.textbooks.find((t) => t.id === lesson.textbookId);
   lesson.author = materialAuthor(data, lesson);
+  // It leaves with the textbook's metadata as its own, so filters keep finding it.
+  if (tb) lesson.meta = clone(tb.meta);
   detachFromTextbooks(next, lessonId);
   lesson.textbookId = null;
   lesson.folderId = null;
@@ -1404,6 +1425,8 @@ export function moveLessonToTextbook(
   const moved = next.lessons.find((l) => l.id === lessonId)!;
   const from = next.textbooks.find((t) => t.id === moved.textbookId);
   moved.author = materialAuthor(data, lesson);
+  // Inside a textbook the textbook's metadata applies; the lesson's own is dropped.
+  delete moved.meta;
   detachFromTextbooks(next, lessonId);
   moved.textbookId = textbookId;
   moved.folderId = null;

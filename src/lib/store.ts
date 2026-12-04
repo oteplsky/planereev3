@@ -12,13 +12,13 @@ import type {
   AppData,
   BlockReason,
   HomeworkStatus,
-  MockLessonContent,
+  LessonContent,
   Result,
 } from "./types";
 
 const STORAGE_KEY = "planeree-library";
 /** Bump when the data shape changes; stored data from older versions is replaced by demo data. */
-const STORAGE_VERSION = 6;
+const STORAGE_VERSION = 8;
 
 const now = () => new Date().toISOString();
 
@@ -50,7 +50,8 @@ interface Store {
   createTextbook(input: d.NewTextbook, folderId: string | null): string;
   updateTextbookDetails(textbookId: string, details: d.TextbookDetails): void;
   setTextbookCoverImage(textbookId: string, image: string | null): void;
-  createLesson(title: string, placement: d.LessonPlacement): string;
+  createLesson(details: d.LessonDetails, placement: d.LessonPlacement): string;
+  updateLessonDetails(lessonId: string, details: Partial<d.LessonDetails>): void;
   renameMaterial(kind: Kind, id: string, title: string): void;
   moveMaterial(kind: Kind, id: string, folderId: string | null): void;
   /** Drag and drop: one location's materials in their new order. */
@@ -81,11 +82,11 @@ interface Store {
   moveLessonToTextbook(lessonId: string, textbookId: string, sectionId: string | null): void;
 
   // Lesson content
-  updateGlobalLessonContent(lessonId: string, content: MockLessonContent, title?: string): void;
+  updateGlobalLessonContent(lessonId: string, content: LessonContent, title?: string): void;
   updateLearnerLessonContent(
     learnerId: string,
     lessonId: string,
-    content: MockLessonContent,
+    content: LessonContent,
     title?: string,
   ): void;
 
@@ -133,11 +134,12 @@ export const useStore = create<Store>()(
         },
         updateTextbookDetails: (id, details) => commit(d.updateTextbookDetails(data(), id, details, now())),
         setTextbookCoverImage: (id, image) => commit(d.setTextbookCoverImage(data(), id, image, now())),
-        createLesson(title, placement) {
-          const r = d.createLesson(data(), title, placement, now());
+        createLesson(details, placement) {
+          const r = d.createLesson(data(), details, placement, now());
           commit(r.data);
           return r.lessonId;
         },
+        updateLessonDetails: (id, details) => commit(d.updateLessonDetails(data(), id, details, now())),
         renameMaterial: (kind, id, title) =>
           commit(d.renameMaterial(data(), kind, id, title, now())),
         moveMaterial: (kind, id, folderId) => commit(d.moveMaterial(data(), kind, id, folderId)),

@@ -548,7 +548,7 @@ function TextbookDialogs({
         onClose={onClose}
         onSubmit={(title) => {
           if (state?.type !== "addLesson") return;
-          store.createLesson(title, { textbookId: textbook.id, sectionId: state.sectionId ?? undefined });
+          store.createLesson({ title }, { textbookId: textbook.id, sectionId: state.sectionId ?? undefined });
           toast("Урок добавлен");
         }}
       />

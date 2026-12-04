@@ -13,11 +13,14 @@ export interface MaterialMeta {
   /** The language or subject name; required for «Другой иностранный язык» and «Другой предмет», empty otherwise. */
   customSubject: string;
   ageGroup: AgeGroup | null;
-  /** Null until chosen, or after a subject/age change made the previous level invalid. */
-  level: Level | null;
+  /**
+   * One or more: a textbook can span levels (A1–A2). Empty until chosen; a subject/age change drops the levels
+   * it no longer allows.
+   */
+  levels: Level[];
 }
 
-export const emptyMeta: MaterialMeta = { subject: null, customSubject: "", ageGroup: null, level: null };
+export const emptyMeta: MaterialMeta = { subject: null, customSubject: "", ageGroup: null, levels: [] };
 
 export const subjectLabels: Record<Subject, string> = {
   english: "Английский язык",
@@ -81,15 +84,18 @@ export function levelsFor(subject: Subject | null, ageGroup: AgeGroup | null): L
  * «Дошкольники» becomes «Дети», and a level that no longer exists is cleared for the teacher to pick again.
  */
 export function migrateMeta(meta: MaterialMeta): MaterialMeta {
-  const ageGroup = (meta.ageGroup as string) === "preschool" ? "kids" : meta.ageGroup;
-  const level = meta.level && meta.level in levelLabels ? meta.level : null;
-  return normalizeMeta({ ...meta, ageGroup, level });
+  // Before multi-level textbooks there was a single `level`.
+  const { level, ...rest } = meta as MaterialMeta & { level?: string | null };
+  const ageGroup = (rest.ageGroup as string) === "preschool" ? "kids" : rest.ageGroup;
+  const levels = (rest.levels ?? (level ? [level] : [])).filter((l): l is Level => l in levelLabels);
+  return normalizeMeta({ ...rest, ageGroup, levels });
 }
 
-/** Clears a level that the subject / age group no longer allows, and a custom subject that no longer applies. */
+/** Drops levels that the subject / age group no longer allows, and a custom subject that no longer applies. Levels in display order. */
 export function normalizeMeta(meta: MaterialMeta): MaterialMeta {
-  const level = meta.level && levelsFor(meta.subject, meta.ageGroup).includes(meta.level) ? meta.level : null;
-  return { ...meta, customSubject: needsCustomSubject(meta.subject) ? meta.customSubject : "", level };
+  const allowed = levelsFor(meta.subject, meta.ageGroup);
+  const levels = sortLevels(meta.levels.filter((l) => allowed.includes(l)));
+  return { ...meta, customSubject: needsCustomSubject(meta.subject) ? meta.customSubject : "", levels };
 }
 
 /** All required fields are filled. */
@@ -98,17 +104,37 @@ export function isMetaComplete(meta: MaterialMeta): boolean {
     meta.subject !== null &&
     (!needsCustomSubject(meta.subject) || meta.customSubject.trim() !== "") &&
     meta.ageGroup !== null &&
-    meta.level !== null &&
-    levelsFor(meta.subject, meta.ageGroup).includes(meta.level)
+    meta.levels.length > 0 &&
+    meta.levels.every((l) => levelsFor(meta.subject, meta.ageGroup).includes(l))
   );
 }
 
 /** «Английский язык», «Взрослые», «B1»: what's filled in; a named language or subject replaces «Другой …». */
 export function metaParts(meta: MaterialMeta): string[] {
   const subject = meta.subject && ((needsCustomSubject(meta.subject) && meta.customSubject.trim()) || subjectLabels[meta.subject]);
-  return [subject, meta.ageGroup && ageGroupLabels[meta.ageGroup], meta.level && levelLabels[meta.level]].filter(
+  return [subject, meta.ageGroup && ageGroupLabels[meta.ageGroup], levelsLabel(meta.levels)].filter(
     (part): part is string => !!part,
   );
+}
+
+/**
+ * «B1»; «A2, B1»; three or more levels in a row as a range, «A1–B1». Runs follow the subject's own scale,
+ * so «Другое» never joins a range.
+ */
+export function levelsLabel(levels: Level[]): string | null {
+  if (levels.length === 0) return null;
+  const sorted = sortLevels(levels);
+  const scale: Level[] = LEVEL_ORDER.filter((l) => l !== "other");
+  const runs: Level[][] = [];
+  for (const level of sorted) {
+    const run = runs.at(-1);
+    const prev = run?.at(-1);
+    if (run && prev && level !== "other" && scale.indexOf(level) === scale.indexOf(prev) + 1) run.push(level);
+    else runs.push([level]);
+  }
+  return runs
+    .map((run) => (run.length >= 3 ? `${levelLabels[run[0]]}–${levelLabels[run.at(-1)!]}` : run.map((l) => levelLabels[l]).join(", ")))
+    .join(", ");
 }
 
 /** «Английский язык · Взрослые · B1». */
@@ -135,6 +161,6 @@ export function matchesFilters(meta: MaterialMeta | null, filters: MetaFilters):
   return (
     (filters.subject === null || meta.subject === filters.subject) &&
     (filters.ageGroup === null || meta.ageGroup === filters.ageGroup) &&
-    (filters.level === null || meta.level === filters.level)
+    (filters.level === null || meta.levels.includes(filters.level))
   );
 }

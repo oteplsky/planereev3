@@ -10,7 +10,7 @@ import { Menu } from "@/components/ui/Menu";
 import { Progress } from "@/components/ui/Progress";
 import { toast } from "@/components/ui/Toast";
 import type { TextbookProgress } from "@/lib/domain";
-import { metaParts } from "@/lib/meta";
+import { MetaChips } from "@/components/library/MetaChips";
 import { useStore } from "@/lib/store";
 import type { Textbook } from "@/lib/types";
 import { TextbookDetailsDialog } from "./TextbookDetailsDialog";
@@ -47,7 +47,7 @@ export function TextbookHeader({ textbook, editable, share, onMove, onDelete, pr
         <div className="min-w-0 flex-1">
           <h1 className="text-h1">{textbook.title}</h1>
           <AuthorLine author={textbook.author} className="mt-2" />
-          <MetaChips textbook={textbook} className="mt-3" />
+          <MetaChips meta={textbook.meta} className="mt-3" />
           {textbook.description && <p className="mt-3 max-w-2xl whitespace-pre-line">{textbook.description}</p>}
           {progress && <Progress value={progress.completed} total={progress.total} className="mt-4 max-w-xs" />}
         </div>
@@ -87,7 +87,7 @@ export function TextbookHeader({ textbook, editable, share, onMove, onDelete, pr
           />
         </div>
         <AuthorLine author={textbook.author} className="-mt-2" />
-        <MetaChips textbook={textbook} onClick={openSettings} />
+        <MetaChips meta={textbook.meta} onClick={openSettings} />
         {textbook.description && <p className="max-w-2xl whitespace-pre-line">{textbook.description}</p>}
       </div>
       <TextbookDetailsDialog
@@ -100,28 +100,6 @@ export function TextbookHeader({ textbook, editable, share, onMove, onDelete, pr
         }}
       />
     </div>
-  );
-}
-
-/** Subject, age group and level as quiet pills; in the global context each one opens the settings. */
-function MetaChips({ textbook, onClick, className = "" }: { textbook: Textbook; onClick?: () => void; className?: string }) {
-  const parts = metaParts(textbook.meta);
-  if (parts.length === 0) return null;
-  const chip = "flex h-8 items-center rounded-full bg-light px-3.5 font-semibold text-ink";
-  return (
-    <ul className={`flex flex-wrap gap-2 ${className}`}>
-      {parts.map((part) => (
-        <li key={part}>
-          {onClick ? (
-            <button type="button" onClick={onClick} className={`${chip} transition-colors duration-[120ms] hover:bg-brand-50`}>
-              {part}
-            </button>
-          ) : (
-            <span className={chip}>{part}</span>
-          )}
-        </li>
-      ))}
-    </ul>
   );
 }
 

@@ -2,12 +2,17 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { Fragment, useState } from "react";
-import { ClipboardPlus, FileX, Info, Pencil, Play, Sparkles } from "lucide-react";
+import { BookOpen, ClipboardPlus, Ellipsis, FileX, FolderOutput, Info, Pencil, Play, Settings2, Sparkles } from "lucide-react";
 import { ContextBadge } from "@/components/ContextBadge";
 import { HomeworkStatusMenu } from "@/components/learner/LearnerCards";
+import { actionItems, type CardActions } from "@/components/library/Cards";
+import { LibraryDialogs, requestDelete, type DialogState } from "@/components/library/LibraryDialogs";
+import { MetaChips } from "@/components/library/MetaChips";
+import { shareAction } from "@/components/library/ShareDialog";
 import { lessonStatusLabel } from "@/components/ui/Badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/Breadcrumbs";
-import { Button } from "@/components/ui/Button";
+import { Button, IconButton } from "@/components/ui/Button";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/Toast";
 import { contextHref, useActiveLearner } from "@/lib/context";
@@ -16,10 +21,11 @@ import { forLearner, genitive } from "@/lib/learners";
 import { useStore } from "@/lib/store";
 import type { AppData, Learner, Lesson, LessonBlock, LessonSession } from "@/lib/types";
 import { AssignHomeworkDialog } from "./AssignHomeworkDialog";
+import { LessonDetailsDialog } from "./LessonDetailsDialog";
 import { BlockEditor, BlockView } from "./LessonBlocks";
 
 /**
- * Lesson workspace placeholder (spec §12). The same page serves both contexts:
+ * Lesson workspace (spec §12). The same page serves both contexts:
  * globally it edits the shared lesson; for a learner it shows and adapts their version.
  */
 export function LessonScreen() {
@@ -27,7 +33,15 @@ export function LessonScreen() {
   const router = useRouter();
   const learner = useActiveLearner();
   const data = useStore((s) => s.data);
+  const updateLessonDetails = useStore((s) => s.updateLessonDetails);
+  const updateGlobalContent = useStore((s) => s.updateGlobalLessonContent);
+  const updateLearnerContent = useStore((s) => s.updateLearnerLessonContent);
+  const duplicateMaterial = useStore((s) => s.duplicateMaterial);
+  const removeLessonFromTextbook = useStore((s) => s.removeLessonFromTextbook);
+  const store = { duplicateMaterial, removeLessonFromTextbook };
   const [editing, setEditing] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [libDialog, setLibDialog] = useState<DialogState>(null);
 
   const learnerId = learner?.id ?? null;
   const resolved = resolveLesson(data, id, learnerId);
@@ -46,6 +60,8 @@ export function LessonScreen() {
   const { lesson, content, learnerLesson } = resolved;
   const session = learnerLesson ? latestSession(data, learnerLesson.id) : null;
   const homework = learnerLesson ? data.homework.filter((h) => h.learnerLessonId === learnerLesson.id) : [];
+  // Only a standalone lesson has metadata of its own; inside a textbook the textbook's applies and is shown there.
+  const ownSettings = !learner && lesson.textbookId === null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -53,7 +69,19 @@ export function LessonScreen() {
         <Breadcrumbs items={crumbs(data, lesson, learner)} current={lesson.title} />
 
         <div>
-          <h1 className="text-h1">{lesson.title}</h1>
+          <div className="flex items-start gap-3">
+            <h1 className="min-w-0 flex-1 text-h1">{lesson.title}</h1>
+            {!learner && (
+              <Menu
+                items={globalActions(data, lesson, { setLibDialog, openSettings: () => setSettingsOpen(true), store })}
+                trigger={(props) => (
+                  <IconButton {...props} label={`Действия: ${lesson.title}`} className="mt-1">
+                    <Ellipsis size={20} strokeWidth={1.75} />
+                  </IconButton>
+                )}
+              />
+            )}
+          </div>
           {/* One quiet line, like the profile history: whose version, then where the lesson stands. */}
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-secondary">
             <ContextBadge learner={learner} />
@@ -70,6 +98,7 @@ export function LessonScreen() {
               </Fragment>
             ))}
           </div>
+          {ownSettings && <MetaChips meta={lesson.meta} onClick={() => setSettingsOpen(true)} className="mt-3" />}
         </div>
 
         {!editing &&
@@ -90,14 +119,96 @@ export function LessonScreen() {
         ) : (
           <div className="flex flex-col gap-4">
             {content.blocks.map((block) => (
-              <BlockView key={block.id} block={block} adaptedLabel={learner ? `Адаптировано ${forLearner(learner)}` : undefined} />
+              <BlockView
+                key={block.id}
+                block={block}
+                adaptedLabel={learner ? `Адаптировано ${forLearner(learner)}` : undefined}
+                onChange={(next) => {
+                  const blocks = content.blocks.map((b) => (b.id === next.id ? next : b));
+                  if (learner) updateLearnerContent(learner.id, lesson.id, { blocks: markAdapted(content.blocks, blocks) });
+                  else updateGlobalContent(lesson.id, { blocks });
+                }}
+              />
             ))}
             {content.blocks.length === 0 && <p className="text-ink-secondary">В уроке пока нет блоков.</p>}
           </div>
         )}
       </section>
+
+      <LessonDetailsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        initial={{ title: lesson.title, meta: lesson.meta }}
+        onSubmit={(details) => {
+          updateLessonDetails(lesson.id, details);
+          toast("Настройки сохранены");
+        }}
+      />
+      {!learner && (
+        <LibraryDialogs
+          state={libDialog}
+          onClose={() => setLibDialog(null)}
+          folderId={lesson.folderId}
+          onDeleted={() => router.push(parentHref(data, lesson))}
+        />
+      )}
     </div>
   );
+}
+
+/**
+ * The lesson's ⋯ menu in the global context: the same actions as on its card, plus «Настройки урока» for a
+ * standalone lesson (title and metadata), as «Настройки учебника» sits in the textbook's menu.
+ * A lesson inside a textbook has no metadata of its own, so it gets «Переименовать» instead.
+ */
+function globalActions(
+  data: AppData,
+  lesson: Lesson,
+  { setLibDialog, openSettings, store }: { setLibDialog: (state: DialogState) => void; openSettings: () => void; store: LessonStore },
+): MenuItem[] {
+  const target = { kind: "lesson" as const, id: lesson.id, title: lesson.title };
+  const standalone = lesson.textbookId === null;
+  const settings: MenuItem[] = standalone
+    ? [{ label: "Настройки урока", icon: <Settings2 size={18} strokeWidth={1.75} aria-hidden />, onSelect: openSettings }]
+    : [];
+  const actions: CardActions = {
+    ...(standalone ? {} : { onRename: () => setLibDialog({ type: "rename", target }) }),
+    ...shareAction(data, "lesson", lesson.id, () => setLibDialog({ type: "share", target })),
+    onDuplicate: () => {
+      store.duplicateMaterial("lesson", lesson.id);
+      toast("Копия урока создана");
+    },
+    ...(standalone ? { onMove: () => setLibDialog({ type: "move", target }) } : {}),
+    extra: [
+      {
+        label: "Переместить в учебник",
+        icon: <BookOpen size={18} strokeWidth={1.75} aria-hidden />,
+        onSelect: () => setLibDialog({ type: "moveToTextbook", target }),
+      },
+      ...(standalone
+        ? []
+        : [
+            {
+              label: "Убрать из учебника",
+              icon: <FolderOutput size={18} strokeWidth={1.75} aria-hidden />,
+              onSelect: () => {
+                store.removeLessonFromTextbook(lesson.id);
+                toast("Урок перенесён в корень библиотеки");
+              },
+            },
+          ]),
+    ],
+    onDelete: () => setLibDialog(requestDelete(data, target)),
+  };
+  return [...settings, ...actionItems(actions)];
+}
+
+type LessonStore = Pick<ReturnType<typeof useStore.getState>, "duplicateMaterial" | "removeLessonFromTextbook">;
+
+/** Where to go once the lesson is deleted: its textbook, else its folder, else the library. */
+function parentHref(data: AppData, lesson: Lesson): string {
+  if (lesson.textbookId && data.textbooks.some((t) => t.id === lesson.textbookId)) return `/textbook/${lesson.textbookId}`;
+  return contextHref("/library", null, lesson.folderId ? { folder: lesson.folderId } : undefined);
 }
 
 function latestSession(data: AppData, learnerLessonId: string): LessonSession | null {
@@ -217,6 +328,7 @@ function LessonEditor({
       initialTitle={lesson.title}
       banner={banner}
       saveLabel={learner ? `Сохранить ${forLearner(learner)}` : "Сохранить для всех"}
+      adaptFor={learner ? forLearner(learner) : undefined}
       onCancel={onDone}
       onSave={(next, title) => {
         if (learner) {

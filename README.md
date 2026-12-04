@@ -49,6 +49,24 @@ lesson as the furthest block reached. Cards and lesson rows show it as a filling
 There are no learning paths: nothing is suggested as the next lesson. The learner page only leads back
 to a lesson — «Продолжить урок» while one is in progress, otherwise «Последний урок».
 
+## Metadata
+
+Textbooks and standalone lessons share one set of fields: Предмет · Возрастная группа · Уровень (`MaterialMeta`).
+«Уровень» takes one or more values, so a textbook can span levels; the library filter finds it by any of them,
+and it reads «A2, B1» or, for three or more in a row, «A1–B1» (`levelsLabel`). A textbook needs every field;
+a lesson needs only its title.
+
+A lesson has metadata of its own only while it is standalone (`materialMeta`). Inside a textbook the textbook's
+applies and the lesson has none, so a textbook never inherits anything from its lessons:
+
+- «Переместить в учебник» drops the lesson's own metadata;
+- «Убрать из учебника» and «Сохранить себе» on a textbook lesson give it a copy of the textbook's;
+- «Создать копию» keeps whatever the original has.
+
+A collection of lessons at different levels is a folder, not a textbook: lessons in a folder keep their own.
+A lesson's page has the same ⋯ menu as its card. For a standalone lesson it starts with «Настройки урока» (title and
+metadata), as a textbook's starts with «Настройки учебника»; a lesson inside a textbook has «Переименовать» instead.
+
 ## The catalog
 
 The catalog is the «Готовые материалы» half of the library's «Мои материалы / Готовые материалы» switch:
@@ -72,11 +90,46 @@ Deleting a textbook, section or lesson is allowed after a warning: learners keep
 history and homework under the title they knew. Deleting a folder never deletes materials:
 its contents move to the library root.
 
+## Lessons
+
+A lesson is a list of blocks, and each block holds one thing: a piece of material or one exercise.
+Every block shares a frame: an instruction for the learner (optional, shown large), a teacher's note
+(collapsed, never shown to the learner) and «Скрыть от ученика». The type decides what's inside:
+
+- material: Текст (light markup: headings, lists, quotes, bold, italic, highlight), Картинки (up to 10, a carousel),
+  Видео (embed links or a file, a carousel), Аудио (files, links or the AI voice, plus a transcript the teacher shows or hides);
+- exercises: Множественный выбор, Сопоставление, Пропуски (перетащить / вписать / выбрать), Собери предложение,
+  Собери текст, Письменный ответ.
+
+Exercises with right answers have «Проверять ответы»: with it on, the learner sees what was right and the correct
+answers once they press «Проверить»; with it off, there is no feedback. Visibility and the transcript can be switched
+right on the lesson page; neither counts as an adaptation. There are no block banners.
+
+In the editor, a panel on the left lists every type: a click adds the block after the one being edited (or at the end),
+dragging puts it anywhere. Blocks move by their handle (drag, or ↑ ↓ from the keyboard), and «+» between blocks inserts
+right there. Narrow screens get the same actions as a menu.
+
+Adding a type: its data and rules in `lib/blocks.ts` (an interface and a `blockTypes` entry), its view and editor in
+`components/lesson/blocks/` and a line in `registry.tsx`.
+
+### AI
+
+AI is part of the editor rather than a separate tool. In the prototype it is a set of local heuristics (`lib/ai.ts`)
+with the inputs and outputs the real model will have:
+
+- «Создать с ИИ»: blocks from a topic or from a pasted text, previewed before they are added;
+- helpers inside blocks: options for gaps and questions, extra words for the word bank, splitting a sentence, voicing a transcript;
+- «Адаптировать для Анны» → «Проще» / «Сложнее»: rewrites the exercises in the learner's draft; the teacher reviews and saves,
+  and changed blocks are marked «Адаптировано для Анны»;
+- «Отзыв ИИ» on a written answer: a suggested mark and comments for the teacher.
+
 ## Where things are
 
 ```
 src/lib/
-  types.ts        Data model (spec §13) + `adapted` flag on blocks
+  types.ts        Data model (spec §13)
+  blocks.ts       Lesson blocks: types, the type registry, gaps / scramble parsing, checking
+  ai.ts           AI helpers (local heuristics in the prototype): generate, adapt, options, feedback
   domain.ts       All product rules as pure functions (AppData in → AppData out)
   meta.ts         Textbook metadata: subject, age group, level options and library filters
   domain.test.ts  Acceptance scenarios 3–7, deletion rules, demo data integrity
@@ -92,7 +145,8 @@ src/components/
   catalog/        Catalog grid, read-only textbook and lesson previews, «Добавить в библиотеку»
   textbook/       Textbook: creation form, editable header (cover, metadata), flat or sectioned structure
   learner/        Learner workspace and profile: current or last lesson, lesson history
-  lesson/         Lesson placeholder: blocks, editor, homework dialog
+  lesson/         Lesson page, block editor, «Создать с ИИ», homework dialog
+  lesson/blocks/  One view and one editor per block type, and the registry that maps types to them
   shared/         What a shared link opens: view and save screens
   live/           Placeholder for the live lesson (another product area)
 src/app/          Routes: /prototype, /library, /catalog, /textbook/[id], /lesson/[id], /shared/…, /live
@@ -108,7 +162,8 @@ so refresh and links keep it. No `learner` means the global library.
 | Prototype launcher | `/prototype` → «Демо» or «Новый преподаватель» → «Открыть» |
 | Global content | «Библиотека» → the «+» tiles at the start of Папки and Материалы, ⋯ menus; open a textbook to manage sections |
 | Textbooks | «Добавить материал» → fill the form → the new textbook opens ready to edit. «Добавить раздел» to split it into sections; drag sections and lessons by their handles (or focus a handle and press ↑ ↓) |
-| Filters | Предмет · Возрастная группа · Уровень under the search, in the library and in student and group pages. They search every folder; lessons inside textbooks use the textbook's metadata |
+| Filters | Предмет · Возрастная группа · Уровень under the search, in the library and in student and group pages. They search every folder; lessons inside textbooks use the textbook's metadata. Business English is B1 and B2: it shows up under either |
+| Lesson metadata | «Добавить материал» → «Урок»: title, then subject, age group and levels if you like. On a standalone lesson's page, ⋯ → «Настройки урока», or the pills under the title |
 | Learner navigation | Switch Библиотека → Анна → Максим in the top strip |
 | Personalized lesson | Анна → English File Elementary → Present Simple → «Адаптировать урок» → add an exercise → save. Open the same lesson for Максим: it isn't there |
 | Global edits don't propagate | Библиотека → Present Simple → «Редактировать» → change a block. Анна keeps hers; Максим sees the change |

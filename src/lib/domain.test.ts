@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as d from "./domain";
+import { blockTitle } from "./blocks";
 import { catalog, PLANEREE } from "./catalog";
 import { createDemoData } from "./demo-data";
 import { groupsOf } from "./learners";
@@ -14,10 +15,10 @@ const PS = "les_present_simple";
 const NEW_TEXTBOOK: d.NewTextbook = {
   title: "Новый учебник",
   description: "",
-  meta: { subject: "english", customSubject: "", ageGroup: "teens", level: "b1" },
+  meta: { subject: "english", customSubject: "", ageGroup: "teens", levels: ["b1"] },
 };
 const blockTitles = (data: AppData, lessonId: string, learnerId: string | null) =>
-  d.resolveLesson(data, lessonId, learnerId)!.content.blocks.map((b) => b.title);
+  d.resolveLesson(data, lessonId, learnerId)!.content.blocks.map(blockTitle);
 
 describe("lesson resolution", () => {
   it("browsing never creates a learner version", () => {
@@ -50,7 +51,7 @@ describe("lesson resolution", () => {
 describe("Scenario 3 — personalized lesson stays with its learner", () => {
   it("Anna's extra exercise is absent for Maxim and persists for Anna", () => {
     let data = createDemoData();
-    const extra = d.newBlock("exercise", "Ещё одно упражнение для Анны", "…");
+    const extra = d.newBlock("essay", { instruction: "Ещё одно упражнение для Анны" });
     const anna = d.resolveLesson(data, PS, "anna")!;
     data = d.updateLearnerLessonContent(
       data, "anna", PS, { blocks: [...anna.content.blocks, extra] }, T1,
@@ -66,16 +67,16 @@ describe("Scenario 3 — personalized lesson stays with its learner", () => {
 
 describe("adapted blocks", () => {
   it("flags only new or changed blocks", () => {
-    const before = [d.newBlock("text", "A", "a"), d.newBlock("exercise", "B", "b")];
-    const added = d.newBlock("exercise", "C", "c");
-    const after = [before[0], { ...before[1], content: "b2" }, added];
+    const before = [d.newBlock("text", { text: "a" }), d.newBlock("essay", { prompt: "b" })];
+    const added = d.newBlock("essay", { prompt: "c" });
+    const after = [before[0], { ...before[1], prompt: "b2" }, added];
     expect(d.markAdapted(before, after).map((b) => !!b.adapted)).toEqual([false, true, true]);
   });
 
   it("demo data shows Anna's extra exercise and Maxim's vocabulary as adapted", () => {
     const data = createDemoData();
     const anna = d.resolveLesson(data, PS, "anna")!.content.blocks;
-    expect(anna.filter((b) => b.adapted).map((b) => b.title)).toEqual(["Дополнительная практика Present Simple"]);
+    expect(anna.filter((b) => b.adapted).map(blockTitle)).toEqual(["Дополнительная практика Present Simple"]);
     const maxim = d.resolveLesson(data, "les_everyday_vocab", "maxim")!.content.blocks;
     expect(maxim.every((b) => b.adapted)).toBe(true);
     expect(d.resolveLesson(data, "les_everyday_vocab", null)!.content.blocks.some((b) => b.adapted)).toBe(false);
@@ -87,7 +88,7 @@ describe("Scenario 4 — global edits do not propagate", () => {
     let data = createDemoData();
     const annaBefore = blockTitles(data, PS, "anna");
     data = d.updateGlobalLessonContent(
-      data, PS, { blocks: [d.newBlock("text", "Новое правило", "…")] }, T1,
+      data, PS, { blocks: [d.newBlock("text", { instruction: "Новое правило" })] }, T1,
     );
 
     expect(blockTitles(data, PS, "anna")).toEqual(annaBefore);
@@ -98,7 +99,7 @@ describe("Scenario 4 — global edits do not propagate", () => {
   it("a learner version created after the edit starts from the updated content", () => {
     let data = createDemoData();
     data = d.updateGlobalLessonContent(
-      data, PS, { blocks: [d.newBlock("text", "Новое правило", "…")] }, T1,
+      data, PS, { blocks: [d.newBlock("text", { instruction: "Новое правило" })] }, T1,
     );
     data = d.startLesson(data, "maxim", PS, T2).data;
     data = d.updateGlobalLessonContent(data, PS, { blocks: [] }, T3);
@@ -238,7 +239,7 @@ describe("Scenario 7 — homework", () => {
     data = r.data;
     expect(d.findLearnerLesson(data, "maxim", PS)).toBeDefined();
     expect(d.getHomework(data, "maxim")[0].id).toBe(r.assignment.id);
-    expect(r.assignment.title).toBe("Упражнение 1. Вставьте глагол");
+    expect(r.assignment.title).toBe("Вставьте глагол в нужной форме");
 
     data = d.setHomeworkStatus(data, r.assignment.id, "completed", T2);
     data = d.setHomeworkStatus(data, r.assignment.id, "reviewed", T3);
@@ -379,7 +380,7 @@ describe("library management", () => {
 
   it("creates a lesson inside a textbook section", () => {
     const r = d.createLesson(
-      createDemoData(), "Новый урок", { textbookId: "tb_ef_elementary", sectionId: "sec_efe_2" }, T1,
+      createDemoData(), { title: "Новый урок" }, { textbookId: "tb_ef_elementary", sectionId: "sec_efe_2" }, T1,
     );
     const tb = r.data.textbooks.find((t) => t.id === "tb_ef_elementary")!;
     expect(tb.sections[1].lessonIds.at(-1)).toBe(r.lessonId);
@@ -422,7 +423,7 @@ describe("library order", () => {
     const tb = d.createTextbook(data, NEW_TEXTBOOK, null, T1);
     data = tb.data;
     expect(keys(data, null)[0]).toBe(tb.textbookId);
-    const lesson = d.createLesson(data, "Новый урок", { folderId: null }, T2);
+    const lesson = d.createLesson(data, { title: "Новый урок" }, { folderId: null }, T2);
     data = lesson.data;
     expect(keys(data, null).slice(0, 2)).toEqual([lesson.lessonId, tb.textbookId]);
     data = d.moveMaterial(data, "lesson", "les_conditionals", null);
@@ -602,7 +603,7 @@ describe("someone else's lessons", () => {
 
   it("an own lesson moved into a catalog copy stays the teacher's", () => {
     const { data, tb } = withCatalogTextbook();
-    const own = d.createLesson(data, "Мой урок", { folderId: null }, T1);
+    const own = d.createLesson(data, { title: "Мой урок" }, { folderId: null }, T1);
     const target = tb.sections[0]?.id ?? null;
     const next = d.moveLessonToTextbook(own.data, own.lessonId, tb.id, target, T2);
     expect(next.lessons.find((l) => l.id === own.lessonId)!.textbookId).toBe(tb.id);
@@ -611,7 +612,7 @@ describe("someone else's lessons", () => {
 
   it("refuses a section the textbook doesn't have", () => {
     const { data, tb } = withCatalogTextbook();
-    const own = d.createLesson(data, "Мой урок", { folderId: null }, T1);
+    const own = d.createLesson(data, { title: "Мой урок" }, { folderId: null }, T1);
     expect(d.moveLessonToTextbook(own.data, own.lessonId, tb.id, "sec_nope", T2)).toBe(own.data);
   });
 
@@ -635,7 +636,7 @@ describe("lesson numbers", () => {
     data = d.addSection(data, tb.textbookId, "Unit 2", T1);
     const [s1, s2] = data.textbooks.find((t) => t.id === tb.textbookId)!.sections;
     for (const [title, sectionId] of [["a", s1.id], ["b", s1.id], ["c", s2.id]] as const) {
-      data = d.createLesson(data, title, { textbookId: tb.textbookId, sectionId }, T2).data;
+      data = d.createLesson(data, { title }, { textbookId: tb.textbookId, sectionId }, T2).data;
     }
     const byTitle = (data: AppData, id: string) => {
       const numbers = d.lessonNumbers(data, data.textbooks.find((t) => t.id === id)!);
@@ -645,7 +646,7 @@ describe("lesson numbers", () => {
 
     tb = d.createTextbook(data, NEW_TEXTBOOK, null, T1);
     data = tb.data;
-    for (const title of ["x", "y"]) data = d.createLesson(data, title, { textbookId: tb.textbookId }, T2).data;
+    for (const title of ["x", "y"]) data = d.createLesson(data, { title }, { textbookId: tb.textbookId }, T2).data;
     expect(byTitle(data, tb.textbookId)).toEqual({ x: "1", y: "2" });
   });
 });
@@ -689,14 +690,16 @@ describe("textbook metadata", () => {
     }
   });
 
-  it("maps saved «Дошкольники» to «Дети» and clears levels that no longer exist", () => {
+  it("maps saved «Дошкольники» to «Дети», a single level to a list, and drops levels that no longer exist", () => {
     const legacy = (meta: object) => m.migrateMeta(meta as m.MaterialMeta);
     expect(legacy({ subject: "other", customSubject: "Рисование", ageGroup: "preschool", level: "preschool_ed" }))
-      .toMatchObject({ ageGroup: "kids", level: "preschool_ed" });
+      .toMatchObject({ ageGroup: "kids", levels: ["preschool_ed"] });
     expect(legacy({ subject: "other", customSubject: "Охрана труда", ageGroup: "adults", level: "dpo" }))
-      .toMatchObject({ ageGroup: "adults", level: null });
+      .toMatchObject({ ageGroup: "adults", levels: [] });
     expect(legacy({ subject: "english", customSubject: "", ageGroup: "preschool", level: "pre_a1" }))
-      .toMatchObject({ ageGroup: "kids", level: "pre_a1" });
+      .toMatchObject({ ageGroup: "kids", levels: ["pre_a1"] });
+    expect(legacy({ subject: "english", customSubject: "", ageGroup: "adults", level: null })).toMatchObject({ levels: [] });
+    expect(legacy({ subject: "english", customSubject: "", ageGroup: "adults", levels: ["b2", "a2"] })).toMatchObject({ levels: ["a2", "b2"] });
 
     const data = createDemoData();
     const tb = data.textbooks[0];
@@ -704,16 +707,25 @@ describe("textbook metadata", () => {
     expect(d.migrateData(data).textbooks[0].meta.ageGroup).toBe("kids");
   });
 
-  it("clears a level only when it stops being valid", () => {
-    const b1: m.MaterialMeta = { subject: "english", customSubject: "", ageGroup: "teens", level: "b1" };
-    expect(m.normalizeMeta({ ...b1, ageGroup: "adults" }).level).toBe("b1");
-    expect(m.normalizeMeta({ ...b1, subject: "other" }).level).toBeNull();
-    const grade: m.MaterialMeta = { subject: "other", customSubject: "История", ageGroup: "kids", level: "grade_5" };
-    expect(m.normalizeMeta({ ...grade, ageGroup: "teens" }).level).toBe("grade_5");
-    expect(m.normalizeMeta({ ...grade, level: "grade_2", ageGroup: "teens" }).level).toBeNull();
-    expect(m.normalizeMeta({ ...grade, ageGroup: "adults" }).level).toBeNull();
-    expect(m.normalizeMeta({ ...grade, level: "other", ageGroup: "adults" }).level).toBe("other");
-    expect(m.normalizeMeta({ ...grade, level: "other", subject: "english" })).toMatchObject({ level: "other", customSubject: "" });
+  it("drops only the levels that stop being valid, and keeps the rest in order", () => {
+    const b1: m.MaterialMeta = { subject: "english", customSubject: "", ageGroup: "teens", levels: ["b1"] };
+    expect(m.normalizeMeta({ ...b1, ageGroup: "adults" }).levels).toEqual(["b1"]);
+    expect(m.normalizeMeta({ ...b1, subject: "other" }).levels).toEqual([]);
+    const grade: m.MaterialMeta = { subject: "other", customSubject: "История", ageGroup: "kids", levels: ["grade_5"] };
+    expect(m.normalizeMeta({ ...grade, ageGroup: "teens" }).levels).toEqual(["grade_5"]);
+    expect(m.normalizeMeta({ ...grade, levels: ["grade_6", "grade_2", "grade_5"], ageGroup: "teens" }).levels).toEqual(["grade_5", "grade_6"]);
+    expect(m.normalizeMeta({ ...grade, ageGroup: "adults" }).levels).toEqual([]);
+    expect(m.normalizeMeta({ ...grade, levels: ["other"], ageGroup: "adults" }).levels).toEqual(["other"]);
+    expect(m.normalizeMeta({ ...grade, levels: ["other"], subject: "english" })).toMatchObject({ levels: ["other"], customSubject: "" });
+  });
+
+  it("names levels one by one, and three or more in a row as a range", () => {
+    expect(m.levelsLabel([])).toBeNull();
+    expect(m.levelsLabel(["b1"])).toBe("B1");
+    expect(m.levelsLabel(["b1", "a2"])).toBe("A2, B1");
+    expect(m.levelsLabel(["a1", "a2", "b1"])).toBe("A1–B1");
+    expect(m.levelsLabel(["a1", "a2", "b1", "c1", "other"])).toBe("A1–B1, C1, Другое");
+    expect(m.levelsLabel(["grade_5", "grade_6", "grade_7"])).toBe("5 класс–7 класс");
   });
 
   it("uses CEFR for English and other foreign languages, and grades for school subjects", () => {
@@ -726,20 +738,20 @@ describe("textbook metadata", () => {
   });
 
   it("asks for the name only for «Другой иностранный язык» and «Другой предмет»", () => {
-    const base: m.MaterialMeta = { subject: "math", customSubject: "", ageGroup: "teens", level: "grade_9" };
+    const base: m.MaterialMeta = { subject: "math", customSubject: "", ageGroup: "teens", levels: ["grade_9"] };
     expect(m.isMetaComplete(base)).toBe(true);
-    expect(m.isMetaComplete({ ...base, subject: "other_language", level: "a2" })).toBe(false);
-    const german = { ...base, subject: "other_language" as const, customSubject: "Немецкий", level: "a2" as const };
+    expect(m.isMetaComplete({ ...base, subject: "other_language", levels: ["a2"] })).toBe(false);
+    const german: m.MaterialMeta = { ...base, subject: "other_language", customSubject: "Немецкий", levels: ["a2", "b1"] };
     expect(m.isMetaComplete(german)).toBe(true);
-    expect(m.metaSummary(german)).toBe("Немецкий · Подростки · A2");
-    expect(m.normalizeMeta({ ...german, subject: "english_school" })).toMatchObject({ customSubject: "", level: null });
+    expect(m.metaSummary(german)).toBe("Немецкий · Подростки · A2, B1");
+    expect(m.normalizeMeta({ ...german, subject: "english_school" })).toMatchObject({ customSubject: "", levels: [] });
   });
 
-  it("requires a custom subject for «Другой предмет»", () => {
-    const meta: m.MaterialMeta = { subject: "other", customSubject: " ", ageGroup: "adults", level: "other" };
+  it("requires a custom subject for «Другой предмет» and at least one level", () => {
+    const meta: m.MaterialMeta = { subject: "other", customSubject: " ", ageGroup: "adults", levels: ["other"] };
     expect(m.isMetaComplete(meta)).toBe(false);
     expect(m.isMetaComplete({ ...meta, customSubject: "Пожарная безопасность" })).toBe(true);
-    expect(m.isMetaComplete({ ...meta, customSubject: "Охрана труда", level: null })).toBe(false);
+    expect(m.isMetaComplete({ ...meta, customSubject: "Охрана труда", levels: [] })).toBe(false);
   });
 
   it("creates a textbook without sections and edits its details", () => {
@@ -751,7 +763,7 @@ describe("textbook metadata", () => {
     expect(data.textbooks.find((t) => t.id === tb.id)!.title).toBe("Физика 7");
     data = d.updateTextbookDetails(data, tb.id, { meta: { ...tb.meta, subject: "other" } }, T2);
     tb = data.textbooks.find((t) => t.id === tb.id)!;
-    expect(tb.meta.level).toBeNull();
+    expect(tb.meta.levels).toEqual([]);
 
     data = d.setTextbookCoverImage(data, tb.id, "data:image/jpeg;base64,AAA", T2);
     expect(data.textbooks.find((t) => t.id === tb.id)!.coverImage).toBe("data:image/jpeg;base64,AAA");
@@ -762,7 +774,7 @@ describe("textbook metadata", () => {
   it("the first section takes the lessons a textbook already has; later ones start empty", () => {
     const r = d.createTextbook(createDemoData(), NEW_TEXTBOOK, null, T1);
     let data = r.data;
-    for (const title of ["a", "b"]) data = d.createLesson(data, title, { textbookId: r.textbookId }, T1).data;
+    for (const title of ["a", "b"]) data = d.createLesson(data, { title }, { textbookId: r.textbookId }, T1).data;
     data = d.addSection(data, r.textbookId, "Unit 1", T1);
     data = d.addSection(data, r.textbookId, "Unit 2", T1);
     const tb = data.textbooks.find((t) => t.id === r.textbookId)!;
@@ -793,18 +805,30 @@ describe("library filters", () => {
 
   it("combines filters with each other and with the query (AND), across folders", () => {
     const teensB1 = { subject: "english", ageGroup: "teens", level: "b1" } as const;
-    expect(ids(d.searchMaterials(data, "", teensB1))).toEqual(["tb_vocab_b1"]);
+    expect(ids(d.searchMaterials(data, "", teensB1))).toEqual(["tb_vocab_b1", "les_make_do", "les_modals", "les_conditionals"]);
     expect(data.textbooks.find((t) => t.id === "tb_vocab_b1")!.folderId).toBe("fld_vocabulary");
     expect(ids(d.searchMaterials(data, "vocabulary", teensB1))).toEqual(["tb_vocab_b1"]);
     expect(ids(d.searchMaterials(data, "grammar", teensB1))).toEqual([]);
-    expect(ids(d.searchMaterials(data, "", { ...m.noFilters, level: "b1" })).sort()).toEqual(
+    expect(d.searchMaterials(data, "", { ...m.noFilters, level: "b1" }).textbooks.map((t) => t.id).sort()).toEqual(
       ["tb_business", "tb_ef_intermediate", "tb_speakout", "tb_vocab_b1"],
     );
+  });
+
+  it("finds a multi-level textbook by any of its levels", () => {
+    for (const level of ["b1", "b2"] as const) {
+      expect(d.searchMaterials(data, "business", { ...m.noFilters, level }).textbooks.map((t) => t.id)).toEqual(["tb_business"]);
+    }
+    expect(d.searchMaterials(data, "business", { ...m.noFilters, level: "a2" }).textbooks).toEqual([]);
   });
 
   it("keeps materials without metadata only while no filter is set", () => {
     expect(d.searchMaterials(data, "passive").lessons.map((l) => l.id)).toEqual(["les_passive_voice"]);
     expect(d.searchMaterials(data, "passive", { ...m.noFilters, subject: "english" }).lessons).toEqual([]);
+  });
+
+  it("finds standalone lessons by their own metadata", () => {
+    const r = d.searchMaterials(data, "", { ...m.noFilters, ageGroup: "adults", level: "c1" });
+    expect(r.lessons.map((l) => l.id)).toEqual(["les_debate_remote"]);
   });
 
   it("textbook lessons inherit their textbook's metadata", () => {
@@ -817,6 +841,48 @@ describe("library filters", () => {
     expect(d.filterLevelOptions(data, { ...m.noFilters, ageGroup: "teens" })).toEqual(["a2", "b1", "b2"]);
     expect(d.filterLevelOptions(data, { ...m.noFilters, ageGroup: "kids" })).toEqual([]);
     expect(d.filterLevelOptions(data, { ...m.noFilters, ageGroup: "teens", level: "b2" })).toContain("b1");
+  });
+});
+
+describe("lesson metadata", () => {
+  const B2: m.MaterialMeta = { subject: "english", customSubject: "", ageGroup: "adults", levels: ["b2"] };
+  const metaOf = (data: AppData, id: string) => d.materialMeta(data, data.lessons.find((l) => l.id === id)!);
+
+  it("a standalone lesson keeps the metadata it was created with; a textbook lesson gets none of its own", () => {
+    const own = d.createLesson(createDemoData(), { title: " Урок ", meta: B2 }, { folderId: null }, T1);
+    expect(own.data.lessons.find((l) => l.id === own.lessonId)).toMatchObject({ title: "Урок", meta: B2 });
+    const inTb = d.createLesson(createDemoData(), { title: "Урок", meta: B2 }, { textbookId: "tb_ef_elementary" }, T1);
+    expect(inTb.data.lessons.find((l) => l.id === inTb.lessonId)!.meta).toBeUndefined();
+    expect(metaOf(inTb.data, inTb.lessonId)!.levels).toEqual(["a1"]);
+  });
+
+  it("edits a standalone lesson's metadata, never a textbook lesson's", () => {
+    let data = d.updateLessonDetails(createDemoData(), "les_small_talk", { meta: { ...B2, levels: ["c1", "b2"] } }, T1);
+    expect(metaOf(data, "les_small_talk")!.levels).toEqual(["b2", "c1"]);
+    data = d.updateLessonDetails(data, PS, { title: "  ", meta: B2 }, T1);
+    expect(data.lessons.find((l) => l.id === PS)!.title).toBe("Present Simple");
+    expect(data.lessons.find((l) => l.id === PS)!.meta).toBeUndefined();
+  });
+
+  it("moving into a textbook drops the lesson's own metadata; the textbook's applies", () => {
+    const data = d.moveLessonToTextbook(createDemoData(), "les_debate_remote", "tb_ef_elementary", "sec_efe_1", T1);
+    expect(data.lessons.find((l) => l.id === "les_debate_remote")!.meta).toBeUndefined();
+    expect(metaOf(data, "les_debate_remote")!.levels).toEqual(["a1"]);
+  });
+
+  it("a lesson taken out of a textbook, or saved from a link, leaves with the textbook's metadata", () => {
+    const before = createDemoData();
+    const tbMeta = before.textbooks.find((t) => t.id === "tb_business")!.meta;
+    const lessonId = before.textbooks.find((t) => t.id === "tb_business")!.looseLessonIds[0];
+    const out = d.removeLessonFromTextbook(before, lessonId, T1);
+    expect(out.lessons.find((l) => l.id === lessonId)!.meta).toEqual(tbMeta);
+    const saved = d.saveSharedLesson(before, lessonId, T1);
+    expect(metaOf(saved.data, saved.lessonId!)).toEqual(tbMeta);
+  });
+
+  it("a copy of a standalone lesson keeps its metadata", () => {
+    const r = d.duplicateLesson(createDemoData(), "les_travel", T1);
+    expect(metaOf(r.data, r.lessonId)!.levels).toEqual(["a2", "b1"]);
   });
 });
 

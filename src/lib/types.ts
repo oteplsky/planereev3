@@ -1,6 +1,9 @@
 // Prototype data model (spec §13). Not a final production schema.
 
+import type { LessonBlock } from "./blocks";
 import type { MaterialMeta } from "./meta";
+
+export type { LessonBlock } from "./blocks";
 
 export type AccentColor =
   | "pink"
@@ -80,16 +83,7 @@ export interface Textbook {
   updatedAt: string;
 }
 
-export interface LessonBlock {
-  id: string;
-  type: "text" | "exercise";
-  title: string;
-  content: string;
-  /** Set on blocks added or changed for a specific learner, so the adaptation is visible. */
-  adapted?: boolean;
-}
-
-export interface MockLessonContent {
+export interface LessonContent {
   blocks: LessonBlock[];
 }
 
@@ -99,8 +93,13 @@ export interface Lesson {
   textbookId: string | null;
   /** Only meaningful for standalone lessons; textbook lessons live wherever the textbook lives. */
   folderId: string | null;
-  content: MockLessonContent;
+  content: LessonContent;
   cover: AccentColor | null;
+  /**
+   * Subject, age group and levels of a standalone lesson. A lesson inside a textbook has none: the textbook's
+   * applies (see `materialMeta`). Unset until the teacher fills it in.
+   */
+  meta?: MaterialMeta;
   /** Standalone lessons: place in its library location; see `libraryLocation`. */
   position?: number;
   /**
@@ -123,7 +122,7 @@ export interface LearnerLesson {
    * Null = follows the original.
    */
   title: string | null;
-  content: MockLessonContent;
+  content: LessonContent;
   createdAt: string;
   updatedAt: string;
 }
